@@ -1,5 +1,6 @@
 ---
 import { ETICHETTA_FORMULA, formattaPeriodo } from '../lib/formato'
+import { fotoOttimizzata, LARGHEZZE_FOTO } from '../lib/immagini'
 
 interface Offerta {
   id: string
@@ -29,7 +30,7 @@ const { offerta } = Astro.props
 <a class="scheda-offerta" href={`/struttura/${offerta.strutturaSlug}/`}>
   <div class="scheda-offerta__immagine">
     {offerta.immagine
-      ? <img src={offerta.immagine} alt={offerta.titolo} loading="lazy" />
+      ? <img src={fotoOttimizzata(offerta.immagine, LARGHEZZE_FOTO.scheda)} alt={offerta.titolo} loading="lazy" decoding="async" />
       : <span class="scheda-offerta__segnaposto" aria-hidden="true">{offerta.strutturaNome.charAt(0)}</span>}
     {offerta.bambiniGratis && <span class="scheda-offerta__badge">Bimbi gratis</span>}
   </div>
@@ -163,7 +164,8 @@ const { offerta } = Astro.props
   }
 
   .scheda-offerta__prezzo strong {
-    font-family: var(--font-display);
+    font-family: var(--font-testo);
+    font-variant-numeric: lining-nums;
     font-size: 1.35rem;
     color: var(--colore-primario-scuro);
   }

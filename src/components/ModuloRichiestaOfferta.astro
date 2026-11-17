@@ -74,7 +74,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     </header>
 
     <div class="richiesta__corpo" id="richiesta-campi">
-      {eLibero && <div class="richiesta__riepilogo" id="richiesta-riepilogo" hidden></div>}
+      <div class="richiesta__riepilogo" id="richiesta-riepilogo" hidden></div>
       {!eLibero && (prenotabili.length > 0 ? (
         <label class="campo">
           Partenza
@@ -264,7 +264,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     if (errore) errore.hidden = true
     const sel = modulo.elements.namedItem('partenza') as HTMLSelectElement | null
     if (sel && partenzaId) sel.value = partenzaId
-    if (eLibero) {
+    {
       infoTour = tour ?? {}
       if (riepilogoBox) {
         riepilogoBox.textContent = infoTour.riepilogo ?? ''
@@ -287,6 +287,11 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
   )
   // tour: il calendario manda i dati della partenza scelta; i tasti "WhatsApp" della pagina aprono lo stesso modulo senza data
   document.addEventListener('apri-richiesta-tour', e => apri(undefined, (e as CustomEvent).detail))
+  // offerta con preventivo online: partenza, persone e riepilogo scelti nella pagina
+  document.addEventListener('apri-richiesta-offerta', e => {
+    const d = (e as CustomEvent).detail ?? {}
+    apri(d.partenzaId, d)
+  })
   document.querySelectorAll<HTMLElement>('[data-apri-richiesta-tour]').forEach(el => el.addEventListener('click', () => apri(undefined, {})))
   document.querySelectorAll<HTMLElement>('[data-chiudi]').forEach(el => el.addEventListener('click', () => dialog?.close()))
   dialog?.addEventListener('click', e => {
@@ -352,7 +357,11 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
       p_adulti: Number(d.dati.get('adulti')) || 1,
       p_bambini: Number(d.dati.get('bambini')) || 0,
       p_eta_bambini: d.eta,
-      p_note: (d.dati.get('note') as string) || null,
+      // offerta con preventivo: il riepilogo (date, persone, prezzi, escursioni) precede le note del cliente
+      p_note: ((!eLibero && riepilogo ? `PREVENTIVO ONLINE
+${riepilogo}
+
+` : '') + ((d.dati.get('note') as string) || '')).trim() || null,
       p_canale: canale,
       p_utm_source: utm.utm_source ?? null,
       p_utm_medium: utm.utm_medium ?? null,
@@ -380,7 +389,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
       eTour ? `Buongiorno, vorrei un preventivo per il tour "${titolo}".` : eStruttura ? `Buongiorno, vorrei un preventivo per "${titolo}".` : `Buongiorno, vorrei informazioni sull'offerta "${titolo}" (Rif. OFF-${dialog!.dataset.codice}).`,
       '',
     ]
-    if (eLibero && infoTour.riepilogo) righe.push(infoTour.riepilogo)
+    if (infoTour.riepilogo) righe.push(infoTour.riepilogo)
     else if (d.partenzaTesto) righe.push(`Partenza: ${d.partenzaTesto}`)
     else if (d.dal || d.al) righe.push(`Periodo: ${[dataIt(d.dal), dataIt(d.al)].filter(Boolean).join(' - ')}`)
     righe.push(`Persone: ${personeTesto(d)}`)

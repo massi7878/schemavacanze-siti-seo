@@ -1,5 +1,6 @@
 ---
 import { NOME_TIPO_OFFERTA, dataBreve, euro, urlOfferta, type OffertaElenco } from '../lib/offerte'
+import { fotoOttimizzata, LARGHEZZE_FOTO } from '../lib/immagini'
 
 interface Props {
   offerta: OffertaElenco
@@ -19,7 +20,7 @@ const quando = prossima
 <a class="card-offerta" href={urlOfferta(offerta.slug)}>
   <div class="card-offerta__immagine">
     {offerta.immagine_url
-      ? <img src={offerta.immagine_url} alt={offerta.titolo} loading="lazy" />
+      ? <img src={fotoOttimizzata(offerta.immagine_url, LARGHEZZE_FOTO.scheda)} alt={offerta.titolo} loading="lazy" decoding="async" />
       : <span class="card-offerta__segnaposto" aria-hidden="true">{offerta.titolo.charAt(0)}</span>}
     <span class="card-offerta__tipo">{NOME_TIPO_OFFERTA[offerta.tipo] ?? 'Offerta'}</span>
   </div>
@@ -146,7 +147,8 @@ const quando = prossima
   }
 
   .card-offerta__prezzo strong {
-    font-family: var(--font-display);
+    font-family: var(--font-testo);
+    font-variant-numeric: lining-nums;
     font-size: 1.4rem;
     color: var(--colore-primario-scuro);
   }

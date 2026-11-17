@@ -5,6 +5,7 @@ import IconaServizio from '../../components/IconaServizio.astro'
 import Briciole from '../../components/Briciole.astro'
 import CercaPartenzeStruttura from '../../components/CercaPartenzeStruttura.astro'
 import ModuloRichiestaOfferta from '../../components/ModuloRichiestaOfferta.astro'
+import { fotoOttimizzata, srcsetApertura, LARGHEZZE_FOTO } from '../../lib/immagini'
 import { getAzienda, getOffertaStruttura, getSlugStruttureAttive, getStrutturaCompleta, percorsoDestinazione } from '../../lib/queries'
 import {
   ETICHETTA_FORMULA,
@@ -177,7 +178,7 @@ const sezioniTab = [
       <div class="contenitore">
         <div class="slideshow" data-slideshow>
           <button type="button" class="slideshow__immagine-link" data-apri-lightbox-corrente aria-label={`Apri la foto a schermo intero`}>
-            <img class="slideshow__immagine" id="slideshow-immagine" src={galleria[0]} alt={struttura.nome} loading="eager" fetchpriority="high" decoding="async" />
+            <img class="slideshow__immagine" id="slideshow-immagine" src={fotoOttimizzata(galleria[0], LARGHEZZE_FOTO.apertura)} srcset={srcsetApertura(galleria[0])} sizes="(min-width: 1000px) 800px, 100vw" alt={struttura.nome} loading="eager" fetchpriority="high" decoding="async" />
           </button>
           {galleria.length > 1 && (
             <>
@@ -589,7 +590,12 @@ const sezioniTab = [
     if (foto.length === 0) return
     indiceCorrente = (indice + foto.length) % foto.length
 
-    if (slideshowImmagineEl) slideshowImmagineEl.src = foto[indiceCorrente]
+    if (slideshowImmagineEl) {
+      // la prima foto e' ottimizzata con srcset: dalla seconda in poi si usa l'originale
+      slideshowImmagineEl.removeAttribute('srcset')
+      slideshowImmagineEl.removeAttribute('sizes')
+      slideshowImmagineEl.src = foto[indiceCorrente]
+    }
     if (slideshowContatoreEl) slideshowContatoreEl.textContent = `${indiceCorrente + 1} / ${foto.length}`
     miniature.forEach((m, i) => {
       const attiva = i === indiceCorrente
@@ -858,6 +864,10 @@ const sezioniTab = [
   .galleria {
     --altezza-hero: clamp(11rem, 32vh, 16rem);
     background: var(--superficie);
+    /* sopra la sezione seguente: cosi' l'ombra sotto la foto resta visibile */
+    position: relative;
+    z-index: 1;
+    padding-bottom: 1.25rem;
   }
 
   @media (min-width: 640px) {
@@ -901,6 +911,7 @@ const sezioniTab = [
     border-radius: var(--raggio);
     overflow: hidden;
     background: var(--superficie-tenue);
+    box-shadow: var(--ombra-foto);
   }
 
   .slideshow__immagine-link {
@@ -1213,7 +1224,8 @@ const sezioniTab = [
   .testata__prezzo strong {
     color: var(--colore-primario-scuro);
     font-size: 1.5rem;
-    font-family: var(--font-display);
+    font-family: var(--font-testo);
+    font-variant-numeric: lining-nums;
   }
 
   .testata__prezzo span {
@@ -1284,7 +1296,8 @@ const sezioniTab = [
   }
 
   .offerta-struttura :global(.offerta-struttura__prezzo strong) {
-    font-family: var(--font-display);
+    font-family: var(--font-testo);
+    font-variant-numeric: lining-nums;
     font-size: 1.75rem;
     color: var(--colore-primario-scuro);
   }

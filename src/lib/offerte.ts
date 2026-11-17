@@ -98,6 +98,8 @@ export interface OffertaDettaglio {
     stato: string
     prezzi: Array<{ categoria: string; occupazione: string | null; prezzo_da: number; punto: { id: string; tipo: string; nome: string } | null }>
   }>
+  // escursioni facoltative aggiungibili al preventivo (possono mancare nelle risposte piu' vecchie)
+  escursioni?: Array<{ id: string; nome: string; descrizione: string | null; prezzo: number; a_persona: boolean }>
   trasporti: Array<{ fase: string; modo: string; da: string | null; a: string | null; incluso: boolean; supplemento: number | null; note: string | null }>
   struttura: { slug: string; nome: string; localita: string | null; regione: string | null; stelle: number | null } | null
   soggiorno: { check_in: string | null; check_out: string | null; notti: number | null; trattamento: string | null } | null

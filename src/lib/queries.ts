@@ -679,3 +679,16 @@ export async function getOffertaStruttura(strutturaSlug: string) {
   const offerte = await offerteConDettagli()
   return offerte.find(o => o.strutturaSlug === strutturaSlug) ?? null
 }
+
+// Solo la descrizione di una struttura (o nave): serve alla pagina offerta, che la mostra
+// dentro la scheda senza rimandare alla pagina della struttura.
+export async function getDescrizioneStruttura(slug: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('strutture')
+    .select('descrizione')
+    .eq('slug', slug)
+    .eq('attiva', true).eq('visibile_sito', true)
+    .maybeSingle()
+  const testo = (data?.descrizione ?? '').trim()
+  return testo || null
+}

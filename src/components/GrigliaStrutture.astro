@@ -1,5 +1,6 @@
 ---
 import { ETICHETTA_FORMULA } from '../lib/formato'
+import { fotoOttimizzata, LARGHEZZE_FOTO } from '../lib/immagini'
 import '../styles/nastro-online.css'
 
 interface Struttura {
@@ -28,7 +29,7 @@ const { strutture } = Astro.props
       <a class="scheda-struttura" href={`/struttura/${s.slug}/`}>
         <div class="scheda-struttura__immagine">
           {s.copertina
-            ? <img src={s.copertina} alt={s.nome} loading="lazy" />
+            ? <img src={fotoOttimizzata(s.copertina, LARGHEZZE_FOTO.scheda)} alt={s.nome} loading="lazy" decoding="async" />
             : <span class="scheda-struttura__segnaposto" aria-hidden="true">{s.nome.charAt(0)}</span>}
         </div>
         <div class="scheda-struttura__corpo">

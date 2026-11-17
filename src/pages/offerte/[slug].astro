@@ -2,7 +2,9 @@
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import ModuloRichiestaOfferta from '../../components/ModuloRichiestaOfferta.astro'
 import CondividiOfferta from '../../components/CondividiOfferta.astro'
-import { getAzienda } from '../../lib/queries'
+import CalendarioOfferta from '../../components/CalendarioOfferta.astro'
+import { getAzienda, getDescrizioneStruttura } from '../../lib/queries'
+import { leggiTestoOfferta, paragrafoHtml, voceHtml, type Elemento } from '../../lib/testoOfferta'
 import { soloNumeri } from '../../lib/formato'
 import { descrizioneOfferta, titoloOfferta } from '../../lib/seoPagine'
 import {
@@ -41,6 +43,29 @@ const urlCanonica = new URL(`/offerte/${o.slug}/`, Astro.site).toString()
 const urlImmagineCondivisione = copertina ? new URL(`/offerte/${o.slug}/condividi.jpg`, Astro.site).toString() : null
 
 const partenze = o.partenze ?? []
+
+// testo dell'offerta: introduzione + blocchi del programma ("## Titolo"), localita' tra **doppi asterischi**
+const testoLetto = leggiTestoOfferta(o.testo)
+const eCrociera = o.tipo === 'crociera' && Boolean(o.crociera)
+// la nave si descrive qui, dentro la scheda, senza rimandare alla pagina della struttura
+const descrizioneNave = eCrociera && o.struttura ? await getDescrizioneStruttura(o.struttura.slug) : null
+const nottiPre = o.crociera?.soggiorno_pre_notti ?? 0
+const nottiPost = o.crociera?.soggiorno_post_notti ?? 0
+const nottiCrociera = o.durata_notti != null ? o.durata_notti - nottiPre - nottiPost : null
+const pluraleNotti = (n: number) => `${n} ${n === 1 ? 'notte' : 'notti'}`
+// senza blocchi scritti nel testo, il programma nasce dai dati della crociera: soggiorno prima, crociera, soggiorno dopo
+const blocchiProgrammaTutti: Array<{ titolo: string; elementi: Elemento[]; nave: boolean; soggiorno: string | null }> =
+  testoLetto.blocchi.length > 0
+    ? testoLetto.blocchi.map(b => ({ ...b, nave: eCrociera && /crociera/i.test(b.titolo) && !/soggiorno|hotel/i.test(b.titolo), soggiorno: null }))
+    : eCrociera
+      ? [
+          ...(nottiPre > 0 ? [{ titolo: `Soggiorno · ${pluraleNotti(nottiPre)}`, elementi: [], nave: false, soggiorno: o.crociera!.hotel_pre }] : []),
+          { titolo: nottiCrociera && nottiCrociera > 0 ? `Crociera · ${pluraleNotti(nottiCrociera)}` : 'Crociera', elementi: [], nave: true, soggiorno: null },
+          ...(nottiPost > 0 ? [{ titolo: `Soggiorno · ${pluraleNotti(nottiPost)}`, elementi: [], nave: false, soggiorno: o.crociera!.hotel_post }] : []),
+        ]
+      : []
+// un blocco senza niente da dire (es. soggiorno senza hotel ne' testo) non si mostra
+const blocchiProgramma = blocchiProgrammaTutti.filter(b => b.nave || b.soggiorno || b.elementi.length > 0)
 const prezzoTesto = o.prezzo_tipo === 'a_camera' ? 'a camera' : 'a persona'
 const luogo = o.destinazione?.nome ?? o.struttura?.localita ?? null
 
@@ -122,7 +147,27 @@ function giorniTappa(da: number, a: number | null) {
           </p>
         )}
 
-        {o.testo && <p class="testo">{o.testo}</p>}
+        {partenze.length > 0 && <p class="vai-al-datario"><a class="pulsante" href="#datario">Scegli la data e vedi il prezzo</a></p>}
+
+        {/* da dove parte: localita' e, sotto, i dettagli (voli) in piccolo */}
+        {(o.punti ?? []).length > 0 && (
+          <div class="parte-da">
+            <p class="parte-da__riga">
+              <span>Parte da</span>
+              {o.punti.map((p, i) => <><strong>{NOME_TIPO_PUNTO[p.tipo] ?? p.tipo} {p.nome}</strong>{i < o.punti.length - 1 ? <span aria-hidden="true"> · </span> : null}</>)}
+              {o.durata_notti != null && <span class="parte-da__notti">· {pluraleNotti(o.durata_notti)}</span>}
+            </p>
+            {o.punti.some(p => p.dettaglio) && (
+              <ul class="parte-da__dettagli">
+                {o.punti.filter(p => p.dettaglio).map(p => <li><strong>{p.nome}:</strong> {p.dettaglio}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {testoLetto.intro.map(e => e.lista
+          ? <ul class="programma__voci">{e.voci.map(v => <li set:html={voceHtml(v)} />)}</ul>
+          : <p class="testo" set:html={paragrafoHtml(e.testo)} />)}
         {tour?.introduzione && <p class="testo">{tour.introduzione}</p>}
 
         {(tour?.highlights ?? []).length > 0 && (
@@ -146,9 +191,39 @@ function giorniTappa(da: number, a: number | null) {
           </section>
         )}
 
-        {o.struttura && (
+        {/* Programma a blocchi: ogni blocco e' una tappa del viaggio (crociera, soggiorno...) con la sua descrizione */}
+        {blocchiProgramma.length > 0 && (
+          <section class="blocco programma" id="programma-offerta">
+            <h2>Programma</h2>
+            {blocchiProgramma.map(b => (
+              <article class="programma__blocco">
+                <h3>{b.titolo}</h3>
+                {b.nave && o.struttura && (
+                  <div class="programma__nave">
+                    <p class="programma__nave-nome">
+                      <strong>{o.struttura.nome}</strong>
+                      {o.struttura.stelle ? <span class="programma__stelle" aria-label={`${o.struttura.stelle} stelle`}>{'★'.repeat(o.struttura.stelle)}</span> : null}
+                    </p>
+                    {o.crociera && (o.crociera.porto_imbarco || o.crociera.porto_sbarco) && (
+                      <p class="programma__rotta">
+                        Imbarco <strong class="localita">{o.crociera.porto_imbarco ?? '—'}</strong> · Sbarco <strong class="localita">{o.crociera.porto_sbarco ?? '—'}</strong>
+                      </p>
+                    )}
+                    {descrizioneNave && <p class="testo" set:html={paragrafoHtml(descrizioneNave)} />}
+                  </div>
+                )}
+                {b.soggiorno && <p class="programma__rotta">Hotel: <strong>{b.soggiorno}</strong></p>}
+                {b.elementi.map(e => e.lista
+                  ? <ul class="programma__voci">{e.voci.map(v => <li set:html={voceHtml(v)} />)}</ul>
+                  : <p class="testo" set:html={paragrafoHtml(e.testo)} />)}
+              </article>
+            ))}
+          </section>
+        )}
+
+        {o.struttura && !eCrociera && (
           <section class="blocco">
-            <h2>{o.tipo === 'crociera' ? 'La nave' : 'La struttura'}</h2>
+            <h2>La struttura</h2>
             <p>
               <a href={`/struttura/${o.struttura.slug}/`}><strong>{o.struttura.nome}</strong></a>
               {o.struttura.localita ? ` — ${o.struttura.localita}` : ''}
@@ -163,39 +238,6 @@ function giorniTappa(da: number, a: number | null) {
               </p>
             )}
             <p><a href={`/struttura/${o.struttura.slug}/`}>Scopri la scheda completa →</a></p>
-          </section>
-        )}
-
-        {o.crociera && (
-          <section class="blocco">
-            <h2>Crociera</h2>
-            {o.struttura && (
-              <p>
-                Nave: <a href={`/struttura/${o.struttura.slug}/`}><strong>{o.struttura.nome}</strong></a>
-                {o.struttura.stelle ? ` · ${'★'.repeat(o.struttura.stelle)}` : ''}
-              </p>
-            )}
-            <p>Imbarco: <strong>{o.crociera.porto_imbarco ?? '—'}</strong> · Sbarco: <strong>{o.crociera.porto_sbarco ?? '—'}</strong></p>
-            {(o.crociera.soggiorno_pre_notti || o.crociera.soggiorno_post_notti) && (
-              <p>
-                {o.crociera.soggiorno_pre_notti ? `${o.crociera.soggiorno_pre_notti} notti di soggiorno prima${o.crociera.hotel_pre ? ` (${o.crociera.hotel_pre})` : ''}` : ''}
-                {o.crociera.soggiorno_pre_notti && o.crociera.soggiorno_post_notti ? ' · ' : ''}
-                {o.crociera.soggiorno_post_notti ? `${o.crociera.soggiorno_post_notti} notti di soggiorno dopo${o.crociera.hotel_post ? ` (${o.crociera.hotel_post})` : ''}` : ''}
-              </p>
-            )}
-          </section>
-        )}
-
-        {(o.punti ?? []).length > 0 && (
-          <section class="blocco">
-            <h2>Partenza da</h2>
-            <ul class="elenco">
-              {o.punti.map(p => (
-                <li>
-                  <strong>{NOME_TIPO_PUNTO[p.tipo] ?? p.tipo} {p.nome}</strong>{p.dettaglio ? ` — ${p.dettaglio}` : ''}
-                </li>
-              ))}
-            </ul>
           </section>
         )}
 
@@ -215,41 +257,13 @@ function giorniTappa(da: number, a: number | null) {
           </section>
         )}
 
-        {(partenze.length > 0 || o.valida_dal || o.valida_al) && (
+        {/* con le partenze la scelta della data sta nel datario del riquadro laterale; qui resta solo la validita' */}
+        {partenze.length === 0 && (o.valida_dal || o.valida_al) && (
           <section class="blocco" id="partenze">
-            <h2>{partenze.length > 0 ? 'Partenze e periodi' : 'Validità'}</h2>
-            {partenze.length === 0 ? (
-              <p>
-                {o.valida_dal ? `Dal ${dataCompleta(o.valida_dal)}` : ''} {o.valida_al ? `al ${dataCompleta(o.valida_al)}` : ''}
-              </p>
-            ) : (
-              <ul class="partenze">
-                {partenze.map(p => (
-                  <li class={p.stato === 'esaurita' ? 'esaurita' : undefined}>
-                    <div class="partenze__data">{descriviPartenza(p.data_partenza, p.data_rientro)}</div>
-                    <div class="partenze__prezzo">
-                      {p.prezzo_da != null && <strong>{euro(Number(p.prezzo_da))}</strong>}
-                      {p.stato === 'ultimi_posti' && <span class="stato stato--ultimi">Ultimi posti</span>}
-                      {p.stato === 'esaurita' && <span class="stato">Esaurita</span>}
-                    </div>
-                    {(p.prezzi ?? []).length > 0 && (
-                      <div class="partenze__categorie">
-                        {p.prezzi.map(z => (
-                          <span>
-                            {z.punto ? `Da ${NOME_TIPO_PUNTO[z.punto.tipo] ?? ''} ${z.punto.nome}` : ''}
-                            {z.punto && z.categoria ? ' · ' : ''}
-                            {z.categoria}{z.occupazione ? ` (${z.occupazione})` : ''}: <strong>{euro(Number(z.prezzo_da))}</strong>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {richiedibile && p.stato !== 'esaurita' && (
-                      <button type="button" class="partenze__richiedi" data-apri-richiesta data-partenza={p.id}>Richiedi questa data</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h2>Validità</h2>
+            <p>
+              {o.valida_dal ? `Dal ${dataCompleta(o.valida_dal)}` : ''} {o.valida_al ? `al ${dataCompleta(o.valida_al)}` : ''}
+            </p>
           </section>
         )}
 
@@ -330,7 +344,7 @@ function giorniTappa(da: number, a: number | null) {
       </article>
 
       <aside class="pagina-offerta__laterale">
-        <div class="scheda-richiesta">
+        <div class="scheda-richiesta" id="datario">
           {o.prezzo_da != null ? (
             <p class="scheda-richiesta__prezzo">
               <span>a partire da</span>
@@ -342,8 +356,11 @@ function giorniTappa(da: number, a: number | null) {
           )}
           {o.durata_notti != null && <p class="scheda-richiesta__dettaglio">{o.durata_notti} notti{o.trasporto_incluso ? ' · trasporto incluso' : ''}</p>}
 
+          {/* con le partenze: prima il datario e il prezzo di quella data, solo dopo il tasto "Richiedi disponibilita'" */}
+          {partenze.length > 0 && <CalendarioOfferta partenze={partenze} escursioni={o.escursioni ?? []} prezzoTesto={prezzoTesto} richiedibile={richiedibile} />}
+
           <div class="scheda-richiesta__azioni">
-            {richiedibile && (
+            {richiedibile && partenze.length === 0 && (
               <button type="button" class="pulsante" data-apri-richiesta>Richiedi disponibilità</button>
             )}
             {canali.includes('telefono') && telefono && (
@@ -420,7 +437,8 @@ function giorniTappa(da: number, a: number | null) {
     max-height: 26rem;
     object-fit: cover;
     border-radius: var(--raggio);
-    margin-bottom: 1.25rem;
+    box-shadow: var(--ombra-foto);
+    margin-bottom: 1.75rem;
   }
 
   .pagina-offerta__tipo {
@@ -452,6 +470,115 @@ function giorniTappa(da: number, a: number | null) {
 
   .testo {
     white-space: pre-line;
+  }
+
+  /* localita' evidenziate nel testo con **doppi asterischi**: grassetto, azzurro del marchio */
+  .testo :global(.localita),
+  .localita {
+    font-weight: 700;
+    color: var(--colore-primario-scuro);
+  }
+
+  .parte-da {
+    margin: 0 0 1.25rem;
+  }
+
+  .parte-da__riga {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: baseline;
+    color: var(--inchiostro);
+  }
+
+  .parte-da__riga > span:first-child {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--testo-tenue);
+  }
+
+  .parte-da__notti {
+    color: var(--testo-tenue);
+  }
+
+  .parte-da__dettagli {
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.85rem;
+    color: var(--testo-tenue);
+  }
+
+  .programma__blocco {
+    margin-top: 1.25rem;
+    padding: 1.4rem 1.5rem;
+    background: var(--superficie);
+    border: 1px solid var(--bordo-tenue);
+    border-radius: var(--raggio);
+    box-shadow: var(--ombra-foto);
+  }
+
+  .programma__blocco h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  .programma__blocco > :last-child {
+    margin-bottom: 0;
+  }
+
+  .programma__nave {
+    margin-bottom: 1rem;
+    padding: 0.9rem 1rem;
+    background: var(--superficie-tenue);
+    border-radius: var(--raggio-piccolo);
+  }
+
+  .programma__nave > :last-child {
+    margin-bottom: 0;
+  }
+
+  .programma__nave-nome {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    color: var(--inchiostro);
+  }
+
+  .programma__stelle {
+    margin-left: 0.5rem;
+    font-family: var(--font-testo);
+    font-size: 0.95rem;
+    color: #9a6b06;
+  }
+
+  .programma__voci {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .programma__voci li {
+    padding-left: 0.9rem;
+    border-left: 3px solid var(--bordo);
+    line-height: 1.5;
+  }
+
+  .programma__voci :global(.voce__etichetta) {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--testo-tenue);
+  }
+
+  .programma__rotta {
+    margin: 0 0 0.6rem;
   }
 
   .piccolo {
@@ -670,7 +797,8 @@ function giorniTappa(da: number, a: number | null) {
   }
 
   .scheda-richiesta__prezzo strong {
-    font-family: var(--font-display);
+    font-family: var(--font-testo);
+    font-variant-numeric: lining-nums;
     font-size: 2.1rem;
     color: var(--colore-primario-scuro);
   }
@@ -695,7 +823,25 @@ function giorniTappa(da: number, a: number | null) {
     border: 1px solid var(--colore-primario-scuro);
   }
 
+  /* solo su telefono/tablet, dove il riquadro con il datario sta in fondo: porta direttamente li' */
+  .vai-al-datario {
+    display: none;
+    margin: 0 0 1rem;
+  }
+
+  .scheda-richiesta {
+    scroll-margin-top: 1rem;
+  }
+
   @media (max-width: 900px) {
+    .vai-al-datario {
+      display: block;
+    }
+
+    .vai-al-datario .pulsante {
+      width: fit-content;
+    }
+
     .pagina-offerta__colonne {
       grid-template-columns: 1fr;
     }

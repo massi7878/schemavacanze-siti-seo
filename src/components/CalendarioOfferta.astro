@@ -1,0 +1,371 @@
+---
+// Preventivo online della pagina offerta, in quattro passi:
+//   1. datario: si sceglie la data di partenza (check-out automatico);
+//   2. chi viaggia: una riga per ogni prezzo di quella partenza (doppia, singola, bimbo...), con le quantita';
+//   3. escursioni facoltative da aggiungere (se l'offerta ne ha);
+//   4. totale indicativo e, SOLO alla fine, "Richiedi questo preventivo": si aprono i dati del cliente.
+// Il modulo (ModuloRichiestaOfferta) riceve partenza, persone e riepilogo e li registra nella richiesta.
+import '../styles/calendario-datario.css'
+import { NOME_TIPO_PUNTO, type OffertaDettaglio } from '../lib/offerte'
+
+interface Props {
+  partenze: OffertaDettaglio['partenze']
+  escursioni?: NonNullable<OffertaDettaglio['escursioni']>
+  prezzoTesto: string
+  richiedibile: boolean
+}
+
+const { partenze, escursioni = [], prezzoTesto, richiedibile } = Astro.props
+
+const dati = partenze.map(p => ({
+  id: p.id,
+  p: p.data_partenza,
+  r: p.data_rientro,
+  e: p.prezzo_da != null ? Number(p.prezzo_da) : null,
+  s: p.stato,
+  // prezzi per localita' di partenza / categoria / occupazione, gia' in forma di testo
+  c: (p.prezzi ?? []).map(z => ({
+    t: `${z.punto ? `Da ${NOME_TIPO_PUNTO[z.punto.tipo] ?? ''} ${z.punto.nome}`.replace(/\s+/g, ' ').trim() : ''}${z.punto && z.categoria ? ' · ' : ''}${z.categoria ?? ''}${z.occupazione ? ` (${z.occupazione})` : ''}`,
+    e: Number(z.prezzo_da),
+  })),
+}))
+const datiEscursioni = escursioni.map(x => ({ id: x.id, n: x.nome, d: x.descrizione, e: Number(x.prezzo), p: x.a_persona }))
+const prima = partenze.find(p => p.stato !== 'esaurita')?.data_partenza ?? partenze[0]?.data_partenza ?? null
+---
+
+<section class="datario-offerta" aria-label="Preventivo: scegli la data">
+  <div
+    class="cal"
+    data-cal-offerta
+    data-partenze={JSON.stringify(dati)}
+    data-escursioni={JSON.stringify(datiEscursioni)}
+    data-iniziale={prima}
+    data-prezzo-testo={prezzoTesto}
+  >
+    <div class="cal__date">
+      <button type="button" class="cal__campo cal__campo--bottone" data-apri-cal aria-expanded="false" aria-controls="cal-offerta-popup">
+        <span>Check-in</span>
+        <strong data-txt-dal>Scegli la data</strong>
+      </button>
+      <div class="cal__campo cal__campo--fine">
+        <span>Check-out</span>
+        <strong data-txt-al>Automatico</strong>
+      </div>
+    </div>
+    <div class="cal__popup" id="cal-offerta-popup" data-popup hidden>
+      <div class="cal__testata">
+        <button type="button" class="cal__nav" data-prec aria-label="Mese precedente">‹</button>
+        <strong class="cal__mese" aria-live="polite"></strong>
+        <button type="button" class="cal__nav" data-succ aria-label="Mese successivo">›</button>
+      </div>
+      <div class="cal__griglia" data-griglia></div>
+    </div>
+    <div class="cal__scelta" data-scelta aria-live="polite">Scegli la data di partenza: il check-out e i prezzi si calcolano da soli.</div>
+
+    <div class="preventivo" data-preventivo hidden>
+      <fieldset class="cal__ospiti preventivo__persone">
+        <legend>Chi viaggia</legend>
+        <div data-righe></div>
+        <p class="cal__ospiti-esito" data-esito role="status"></p>
+      </fieldset>
+
+      {datiEscursioni.length > 0 && (
+        <fieldset class="cal__ospiti preventivo__extra">
+          <legend>Escursioni facoltative: aggiungile al preventivo</legend>
+          <ul data-extra></ul>
+        </fieldset>
+      )}
+
+      <div class="cal__conto" data-conto aria-live="polite"></div>
+
+      {richiedibile && (
+        <button type="button" class="cal__richiedi" data-richiedi-preventivo disabled>Richiedi questo preventivo</button>
+      )}
+    </div>
+  </div>
+</section>
+
+<script>
+  const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
+  const GIORNI = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
+  const box = document.querySelector<HTMLElement>('[data-cal-offerta]')
+  if (box) {
+    type Voce = { t: string; e: number }
+    type Partenza = { id: string; p: string; r: string; e: number | null; s: string; c: Voce[] }
+    type Escursione = { id: string; n: string; d: string | null; e: number; p: boolean }
+    const partenze: Partenza[] = JSON.parse(box.dataset.partenze ?? '[]')
+    const escursioni: Escursione[] = JSON.parse(box.dataset.escursioni ?? '[]')
+    const prezzoTesto = box.dataset.prezzoTesto ?? 'a persona'
+    const perData = new Map(partenze.map(x => [x.p, x]))
+    const griglia = box.querySelector<HTMLElement>('[data-griglia]')!
+    const scelta = box.querySelector<HTMLElement>('[data-scelta]')!
+    const popup = box.querySelector<HTMLElement>('[data-popup]')!
+    const apriCal = box.querySelector<HTMLButtonElement>('[data-apri-cal]')!
+    const txtDal = box.querySelector<HTMLElement>('[data-txt-dal]')!
+    const txtAl = box.querySelector<HTMLElement>('[data-txt-al]')!
+    const titoloMese = box.querySelector<HTMLElement>('.cal__mese')!
+    const prec = box.querySelector<HTMLButtonElement>('[data-prec]')!
+    const succ = box.querySelector<HTMLButtonElement>('[data-succ]')!
+    const preventivo = box.querySelector<HTMLElement>('[data-preventivo]')!
+    const righeBox = box.querySelector<HTMLElement>('[data-righe]')!
+    const esitoEl = box.querySelector<HTMLElement>('[data-esito]')!
+    const extraLista = box.querySelector<HTMLElement>('[data-extra]')
+    const conto = box.querySelector<HTMLElement>('[data-conto]')!
+    const tastoRichiedi = box.querySelector<HTMLButtonElement>('[data-richiedi-preventivo]')
+
+    const euro = (n: number) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
+    const formato = (iso: string, opzioni: Intl.DateTimeFormatOptions) => {
+      const [a, m, g] = iso.split('-').map(Number)
+      return new Intl.DateTimeFormat('it-IT', { ...opzioni, timeZone: 'UTC' }).format(new Date(Date.UTC(a, m - 1, g)))
+    }
+    const breve = (iso: string) => formato(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    const lunga = (iso: string) => formato(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    const due = (n: number) => String(n).padStart(2, '0')
+    const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+
+    // chi e' "bambino" e chi "infant" si capisce dal nome della riga di prezzo (Bimbo 6-11, Infant...)
+    const eBambino = (t: string) => /bimb|bambin|child|ragazz|infant|neonat/i.test(t)
+    const eInfant = (t: string) => /infant|neonat/i.test(t)
+
+    const apriChiudi = (apri: boolean) => {
+      popup.hidden = !apri
+      apriCal.setAttribute('aria-expanded', String(apri))
+    }
+    apriCal.addEventListener('click', () => apriChiudi(popup.hidden))
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') apriChiudi(false)
+    })
+
+    const primo = partenze[0]?.p ?? new Date().toISOString().slice(0, 10)
+    const ultimo = partenze[partenze.length - 1]?.p ?? primo
+    // si parte dal mese della prima partenza disponibile
+    let [anno, mese] = (box.dataset.iniziale || primo).split('-').map(Number)
+    let selezionata: string | null = null
+    let righe: Voce[] = []
+
+    function disegna() {
+      titoloMese.textContent = `${MESI[mese - 1]} ${anno}`
+      const giorniMese = new Date(anno, mese, 0).getDate()
+      const offset = (new Date(anno, mese - 1, 1).getDay() + 6) % 7 // lunedi' = 0
+      let html = GIORNI.map(g => `<span class="cal__giorno-nome">${g}</span>`).join('')
+      html += '<span></span>'.repeat(offset)
+      for (let g = 1; g <= giorniMese; g++) {
+        const iso = `${anno}-${due(mese)}-${due(g)}`
+        const x = perData.get(iso)
+        if (x && x.s !== 'esaurita') {
+          const prezzo = x.e != null ? euro(x.e) : ''
+          html += `<button type="button" class="cal__giorno cal__giorno--si${iso === selezionata ? ' cal__giorno--scelto' : ''}" data-data="${iso}" aria-label="${lunga(iso)}${prezzo ? ', ' + prezzo : ''}"><span>${g}</span>${prezzo ? `<small>${prezzo}</small>` : ''}</button>`
+        } else {
+          html += `<span class="cal__giorno cal__giorno--no"${x ? ' title="Esaurita"' : ''}><span>${g}</span></span>`
+        }
+      }
+      griglia.innerHTML = html
+      prec.disabled = `${anno}-${due(mese)}` <= primo.slice(0, 7)
+      succ.disabled = `${anno}-${due(mese)}` >= ultimo.slice(0, 7)
+    }
+
+    // ---- quantita' per riga di prezzo ed escursioni ----
+    const quantita = () => [...righeBox.querySelectorAll<HTMLInputElement>('input[data-riga]')].map(i => Math.max(0, Math.min(20, Math.floor(Number(i.value) || 0))))
+    const extraScelte = () => [...(extraLista?.querySelectorAll<HTMLInputElement>('input[data-extra-id]:checked') ?? [])].map(i => escursioni.find(x => x.id === i.dataset.extraId)!).filter(Boolean)
+
+    function calcolo() {
+      const q = quantita()
+      let adulti = 0
+      let bambini = 0
+      let paganti = 0 // chi fa le escursioni: tutti tranne gli infant
+      const voci: Array<{ testo: string; importo: number }> = []
+      righe.forEach((r, i) => {
+        if (!q[i]) return
+        if (eBambino(r.t)) bambini += q[i]
+        else adulti += q[i]
+        if (!eInfant(r.t)) paganti += q[i]
+        voci.push({ testo: `${q[i]} × ${r.t || 'A persona'} (${euro(r.e)})`, importo: q[i] * r.e })
+      })
+      for (const x of extraScelte()) {
+        const n = x.p ? paganti : 1
+        voci.push({ testo: x.p ? `${x.n}: ${paganti} × ${euro(x.e)}` : `${x.n} (a gruppo)`, importo: x.e * n })
+      }
+      const totale = voci.reduce((s, v) => s + v.importo, 0)
+      return { adulti, bambini, voci, totale, persone: adulti + bambini }
+    }
+
+    function aggiorna() {
+      const c = calcolo()
+      conto.innerHTML = c.voci.length
+        ? `<span>Il tuo preventivo</span><ul>${c.voci.map(v => `<li><span>${esc(v.testo)}</span><b>${euro(v.importo)}</b></li>`).join('')}</ul><p class="cal__totale">Totale indicativo <strong>${euro(c.totale)}</strong></p>`
+        : '<span>Il tuo preventivo</span><p class="cal__avviso">Indica quante persone viaggiano per vedere il totale.</p>'
+      esitoEl.textContent = c.persone > 0 ? `${c.persone} ${c.persone === 1 ? 'viaggiatore' : 'viaggiatori'}` : ''
+      if (tastoRichiedi) tastoRichiedi.disabled = c.persone < 1 || c.adulti < 1
+      if (c.persone > 0 && c.adulti < 1) esitoEl.textContent = 'Serve almeno un adulto.'
+    }
+
+    function mostra(iso: string) {
+      const x = perData.get(iso)
+      if (!x) return
+      selezionata = iso
+      const notti = Math.round((Date.parse(x.r) - Date.parse(x.p)) / 86400000)
+      txtDal.textContent = breve(x.p)
+      txtAl.textContent = `${breve(x.r)} · ${notti} ${notti === 1 ? 'notte' : 'notti'}`
+      const stato = x.s === 'ultimi_posti' ? ' <span class="cal__badge">Ultimi posti</span>' : ''
+      scelta.innerHTML = `Partenza ${esc(lunga(x.p))}${stato}`
+
+      // una riga per ogni prezzo della partenza; senza righe si usa il prezzo "da"
+      righe = x.c.length > 0 ? x.c : x.e != null ? [{ t: '', e: x.e }] : []
+      righeBox.innerHTML = righe
+        .map(
+          (r, i) => `<label class="preventivo__riga"><span class="preventivo__nome">${esc(r.t || `Prezzo ${prezzoTesto}`)}</span><span class="preventivo__prezzo">${euro(r.e)}</span><input type="number" data-riga="${i}" min="0" max="20" value="${i === 0 ? 2 : 0}" inputmode="numeric" aria-label="Persone: ${esc(r.t || prezzoTesto)}" /></label>`
+        )
+        .join('')
+      if (extraLista) {
+        extraLista.innerHTML = escursioni
+          .map(
+            e => `<li><label><input type="checkbox" data-extra-id="${esc(e.id)}" /><span><b>${esc(e.n)}</b>${e.d ? ` <small>${esc(e.d)}</small>` : ''}</span><b>${euro(e.e)} <small>${e.p ? 'a persona' : 'a gruppo'}</small></b></label></li>`
+          )
+          .join('')
+      }
+      preventivo.hidden = false
+      aggiorna()
+      apriChiudi(false)
+      disegna()
+    }
+
+    preventivo.addEventListener('input', aggiorna)
+    preventivo.addEventListener('change', aggiorna)
+
+    // il modulo con i dati del cliente si apre solo ora, con partenza, persone e riepilogo gia' pronti
+    tastoRichiedi?.addEventListener('click', () => {
+      const x = selezionata ? perData.get(selezionata) : null
+      if (!x) return
+      const c = calcolo()
+      if (c.persone < 1 || c.adulti < 1) return
+      const notti = Math.round((Date.parse(x.r) - Date.parse(x.p)) / 86400000)
+      const riepilogo = [
+        `Partenza: ${lunga(x.p)}`,
+        `Rientro: ${lunga(x.r)} (${notti} ${notti === 1 ? 'notte' : 'notti'})`,
+        ...c.voci.map(v => `${v.testo}: ${euro(v.importo)}`),
+        `Totale indicativo: ${euro(c.totale)}`,
+      ].join('\n')
+      document.dispatchEvent(new CustomEvent('apri-richiesta-offerta', { detail: { partenzaId: x.id, dal: x.p, al: x.r, adulti: c.adulti, bambini: c.bambini, riepilogo } }))
+    })
+
+    box.addEventListener('click', e => {
+      const t = e.target as HTMLElement
+      const giorno = t.closest<HTMLElement>('[data-data]')
+      if (giorno?.dataset.data) return mostra(giorno.dataset.data)
+      if (t.closest('[data-prec]')) {
+        mese--
+        if (mese < 1) {
+          mese = 12
+          anno--
+        }
+        disegna()
+      }
+      if (t.closest('[data-succ]')) {
+        mese++
+        if (mese > 12) {
+          mese = 1
+          anno++
+        }
+        disegna()
+      }
+    })
+
+    disegna()
+  }
+</script>
+
+<style is:global>
+  .datario-offerta {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  /* nel riquadro laterale il datario e il preventivo occupano la larghezza disponibile */
+  .datario-offerta .cal {
+    max-width: none;
+  }
+
+  .datario-offerta .cal__richiedi {
+    justify-self: start;
+  }
+
+  /* col preventivo aperto il riquadro laterale e' piu' alto dello schermo: resta nel flusso della pagina, cosi' totale e pulsante si raggiungono */
+  .pagina-offerta__laterale:has([data-preventivo]:not([hidden])) {
+    position: static;
+  }
+
+  .preventivo {
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  .preventivo[hidden] {
+    display: none;
+  }
+
+  .preventivo__riga {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 4.2rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+    font-size: 0.85rem;
+    color: var(--inchiostro);
+  }
+
+  .preventivo__nome {
+    font-weight: 700;
+  }
+
+  .preventivo__prezzo {
+    color: var(--testo-tenue);
+    white-space: nowrap;
+  }
+
+  .preventivo__riga input {
+    width: 100%;
+    text-align: center;
+  }
+
+  .datario-offerta .cal__totale {
+    gap: 0.5rem;
+  }
+
+  .datario-offerta .cal__conto > span {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--testo-tenue);
+  }
+
+  .datario-offerta .cal__extra li,
+  .preventivo__extra li {
+    list-style: none;
+  }
+
+  .preventivo__extra ul {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .preventivo__extra label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: baseline;
+    font-size: 0.85rem;
+    color: var(--testo);
+  }
+
+  .preventivo__extra small {
+    font-weight: 500;
+    color: var(--testo-tenue);
+  }
+
+  .datario-offerta .cal__richiedi[hidden] {
+    display: none;
+  }
+</style>

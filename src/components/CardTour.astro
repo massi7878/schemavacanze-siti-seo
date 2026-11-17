@@ -2,6 +2,7 @@
 import { euro } from '../lib/offerte'
 import { intervalloDate } from '../lib/dateTour'
 import { etichettaGuida, etichettaTipo, urlTour, type TourElenco } from '../lib/tour'
+import { fotoOttimizzata, LARGHEZZE_FOTO } from '../lib/immagini'
 
 interface Props {
   tour: TourElenco
@@ -15,7 +16,7 @@ const quando = intervalloDate(tour.prossima, tour.notti)
 <a class="card-tour" href={urlTour(tour.slug)}>
   <div class="card-tour__immagine">
     {tour.immagine_url
-      ? <img src={tour.immagine_url} alt={tour.nome} loading="lazy" />
+      ? <img src={fotoOttimizzata(tour.immagine_url, LARGHEZZE_FOTO.scheda)} alt={tour.nome} loading="lazy" decoding="async" />
       : <span class="card-tour__segnaposto" aria-hidden="true">{tour.nome.charAt(0)}</span>}
     <span class="card-tour__tipo">{tour.notti} {tour.notti === 1 ? 'notte' : 'notti'}</span>
     {guida && <span class="card-tour__guida">{guida}</span>}
