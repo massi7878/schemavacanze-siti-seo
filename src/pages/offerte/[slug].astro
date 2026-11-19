@@ -3,7 +3,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro'
 import ModuloRichiestaOfferta from '../../components/ModuloRichiestaOfferta.astro'
 import CondividiOfferta from '../../components/CondividiOfferta.astro'
 import CalendarioOfferta from '../../components/CalendarioOfferta.astro'
-import { getAzienda, getDescrizioneStruttura } from '../../lib/queries'
+import SchedaStrutturaOfferta from '../../components/SchedaStrutturaOfferta.astro'
+import { getAzienda, getStrutturaCompleta, getStrutturaCompletaPerNome } from '../../lib/queries'
 import { leggiTestoOfferta, paragrafoHtml, voceHtml, type Elemento } from '../../lib/testoOfferta'
 import { soloNumeri } from '../../lib/formato'
 import { descrizioneOfferta, titoloOfferta } from '../../lib/seoPagine'
@@ -48,7 +49,10 @@ const partenze = o.partenze ?? []
 const testoLetto = leggiTestoOfferta(o.testo)
 const eCrociera = o.tipo === 'crociera' && Boolean(o.crociera)
 // la nave si descrive qui, dentro la scheda, senza rimandare alla pagina della struttura
-const descrizioneNave = eCrociera && o.struttura ? await getDescrizioneStruttura(o.struttura.slug) : null
+const datiNave = eCrociera && o.struttura ? await getStrutturaCompleta(o.struttura.slug) : null
+// hotel del soggiorno prima/dopo la crociera: scheda completa se e' in anagrafica e visibile sul sito
+const datiHotelPre = eCrociera && o.crociera?.hotel_pre ? await getStrutturaCompletaPerNome(o.crociera.hotel_pre) : null
+const datiHotelPost = eCrociera && o.crociera?.hotel_post ? await getStrutturaCompletaPerNome(o.crociera.hotel_post) : null
 const nottiPre = o.crociera?.soggiorno_pre_notti ?? 0
 const nottiPost = o.crociera?.soggiorno_post_notti ?? 0
 const nottiCrociera = o.durata_notti != null ? o.durata_notti - nottiPre - nottiPost : null
@@ -65,7 +69,13 @@ const blocchiProgrammaTutti: Array<{ titolo: string; elementi: Elemento[]; nave:
         ]
       : []
 // un blocco senza niente da dire (es. soggiorno senza hotel ne' testo) non si mostra
-const blocchiProgramma = blocchiProgrammaTutti.filter(b => b.nave || b.soggiorno || b.elementi.length > 0)
+const blocchiVisibili = blocchiProgrammaTutti.filter(b => b.nave || b.soggiorno || b.elementi.length > 0)
+// l'hotel del soggiorno sta nel blocco dopo la nave (hotel_post) o prima (hotel_pre)
+const posizioneNave = blocchiVisibili.findIndex(b => b.nave)
+const blocchiProgramma = blocchiVisibili.map((b, i) => ({
+  ...b,
+  hotel: b.nave ? null : posizioneNave >= 0 && i < posizioneNave ? datiHotelPre : datiHotelPost,
+}))
 const prezzoTesto = o.prezzo_tipo === 'a_camera' ? 'a camera' : 'a persona'
 const luogo = o.destinazione?.nome ?? o.struttura?.localita ?? null
 
@@ -195,7 +205,7 @@ function giorniTappa(da: number, a: number | null) {
         {blocchiProgramma.length > 0 && (
           <section class="blocco programma" id="programma-offerta">
             <h2>Programma</h2>
-            {blocchiProgramma.map(b => (
+            {blocchiProgramma.map((b, i) => (
               <article class="programma__blocco">
                 <h3>{b.titolo}</h3>
                 {b.nave && o.struttura && (
@@ -209,13 +219,24 @@ function giorniTappa(da: number, a: number | null) {
                         Imbarco <strong class="localita">{o.crociera.porto_imbarco ?? '—'}</strong> · Sbarco <strong class="localita">{o.crociera.porto_sbarco ?? '—'}</strong>
                       </p>
                     )}
-                    {descrizioneNave && <p class="testo" set:html={paragrafoHtml(descrizioneNave)} />}
                   </div>
                 )}
-                {b.soggiorno && <p class="programma__rotta">Hotel: <strong>{b.soggiorno}</strong></p>}
+                {b.hotel ? (
+                  <div class="programma__nave">
+                    <p class="programma__nave-nome">
+                      <strong>{b.hotel.struttura.nome}</strong>
+                      {b.hotel.struttura.stelle ? <span class="programma__stelle" aria-label={`${b.hotel.struttura.stelle} stelle`}>{'★'.repeat(b.hotel.struttura.stelle)}</span> : null}
+                    </p>
+                    {b.hotel.struttura.localita && <p class="programma__rotta">{b.hotel.struttura.localita}</p>}
+                  </div>
+                ) : (
+                  b.soggiorno && <p class="programma__rotta">Hotel: <strong>{b.soggiorno}</strong></p>
+                )}
                 {b.elementi.map(e => e.lista
                   ? <ul class="programma__voci">{e.voci.map(v => <li set:html={voceHtml(v)} />)}</ul>
                   : <p class="testo" set:html={paragrafoHtml(e.testo)} />)}
+                {b.nave && datiNave && <SchedaStrutturaOfferta dati={datiNave} genere="nave" id={`nave-${i}`} />}
+                {b.hotel && <SchedaStrutturaOfferta dati={b.hotel} genere="hotel" id={`hotel-${i}`} />}
               </article>
             ))}
           </section>

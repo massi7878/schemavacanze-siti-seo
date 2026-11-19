@@ -1,0 +1,265 @@
+---
+// Scheda di una struttura (nave, hotel del soggiorno) dentro il programma di un'offerta: foto, descrizione,
+// caratteristiche, cabine/camere, formula, servizi e intrattenimento, senza rimandare alla pagina della struttura.
+// Mostra solo cio' che nel gestionale e' compilato.
+import IconaServizio from './IconaServizio.astro'
+import { ETICHETTA_FORMULA, righeDaTesto } from '../lib/formato'
+import { etichettaSezione, pluraleCamera } from '../lib/etichette'
+import { fotoOttimizzata } from '../lib/immagini'
+
+interface Props {
+  dati: NonNullable<Awaited<ReturnType<typeof import('../lib/queries').getStrutturaCompleta>>>
+  // 'nave' o 'hotel': cambia solo qualche parola (cabine/camere)
+  genere?: 'nave' | 'hotel'
+  id: string
+}
+const { dati, genere = 'hotel', id } = Astro.props
+const { struttura: s, serviziPerCategoria, camere, galleria } = dati
+const extra = s.tipologie_struttura?.etichette_extra as Record<string, string> | null | undefined
+const etichettaCamera = genere === 'nave' ? 'Cabina' : s.tipologie_struttura?.etichetta_camera || 'Camera'
+const camerePlurale = pluraleCamera(etichettaCamera)
+const descrizione = s.descrizione_seo || s.descrizione
+const haRistorazione = Boolean(s.formula || s.descrizione_ristorazione || s.incluso || s.non_incluso)
+const foto = galleria.slice(0, 12)
+---
+
+<div class="scheda-struttura" data-scheda-struttura={id}>
+  {foto.length > 0 && (
+    <div class="scheda-struttura__foto">
+      <img class="scheda-struttura__grande" src={fotoOttimizzata(foto[0], 828)} alt={s.nome} loading="lazy" decoding="async" data-grande />
+      {foto.length > 1 && (
+        <div class="scheda-struttura__miniature">
+          {foto.map((url, i) => (
+            <button type="button" class={`scheda-struttura__miniatura${i === 0 ? ' attiva' : ''}`} data-foto={url} aria-label={`Foto ${i + 1} di ${foto.length}`}>
+              <img src={fotoOttimizzata(url, 640)} alt="" loading="lazy" decoding="async" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )}
+
+  {descrizione && <p class="scheda-struttura__testo">{descrizione}</p>}
+
+  {s.caratteristiche_tecniche && (
+    <section>
+      <h4>{genere === 'nave' ? 'La nave in breve' : etichettaSezione('caratteristiche_tecniche', extra)}</h4>
+      <p class="scheda-struttura__testo">{s.caratteristiche_tecniche}</p>
+    </section>
+  )}
+
+  {(camere.length > 0 || s.descrizione_camere) && (
+    <section>
+      <h4>{camerePlurale}</h4>
+      {s.descrizione_camere && <p class="scheda-struttura__testo">{s.descrizione_camere}</p>}
+      {camere.length > 0 && (
+        <ul class="scheda-struttura__camere">
+          {camere.map(c => (
+            <li>
+              {c.foto[0] && <img src={fotoOttimizzata(c.foto[0], 640)} alt={c.nome} loading="lazy" decoding="async" />}
+              <div>
+                <strong>{c.nome}</strong>
+                {c.capienza_max && <span> · fino a {c.capienza_max} persone</span>}
+                {c.note && <p>{c.note}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )}
+
+  {haRistorazione && (
+    <section>
+      <h4>Formula e ristorazione</h4>
+      {s.formula && <p class="scheda-struttura__formula">{ETICHETTA_FORMULA[s.formula] ?? s.formula}</p>}
+      {s.descrizione_ristorazione && <p class="scheda-struttura__testo">{s.descrizione_ristorazione}</p>}
+      {s.incluso && (
+        <>
+          <p class="scheda-struttura__sotto">Incluso</p>
+          <ul class="scheda-struttura__elenco">{righeDaTesto(s.incluso).map(r => <li>{r}</li>)}</ul>
+        </>
+      )}
+      {s.non_incluso && (
+        <>
+          <p class="scheda-struttura__sotto">Non incluso</p>
+          <ul class="scheda-struttura__elenco scheda-struttura__elenco--no">{righeDaTesto(s.non_incluso).map(r => <li>{r}</li>)}</ul>
+        </>
+      )}
+    </section>
+  )}
+
+  {serviziPerCategoria.length > 0 && (
+    <section>
+      <h4>Servizi</h4>
+      <div class="scheda-struttura__servizi">
+        {serviziPerCategoria.map(g => (
+          <div>
+            <p class="scheda-struttura__sotto">{g.categoria}</p>
+            <ul class="elenco-servizi">
+              {g.nomi.map(nome => <li><IconaServizio nome={nome} /><span>{nome}</span></li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {s.descrizione_intrattenimento && (
+    <section>
+      <h4>{etichettaSezione('intrattenimento', extra)}</h4>
+      <p class="scheda-struttura__testo">{s.descrizione_intrattenimento}</p>
+    </section>
+  )}
+</div>
+
+<script>
+  // clic su una miniatura: diventa la foto grande della sua scheda
+  document.querySelectorAll<HTMLElement>('[data-scheda-struttura]').forEach(scheda => {
+    const grande = scheda.querySelector<HTMLImageElement>('[data-grande]')
+    scheda.querySelectorAll<HTMLButtonElement>('[data-foto]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!grande || !btn.dataset.foto) return
+        grande.src = btn.dataset.foto
+        grande.removeAttribute('srcset')
+        scheda.querySelectorAll('.scheda-struttura__miniatura').forEach(b => b.classList.toggle('attiva', b === btn))
+      })
+    })
+  })
+</script>
+
+<style>
+  .scheda-struttura {
+    display: grid;
+    gap: 1.1rem;
+    margin: 0.4rem 0 1rem;
+  }
+
+  .scheda-struttura__foto {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .scheda-struttura__grande {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: var(--raggio);
+    box-shadow: var(--ombra-foto);
+  }
+
+  .scheda-struttura__miniature {
+    display: flex;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+
+  .scheda-struttura__miniatura {
+    flex: 0 0 5.2rem;
+    height: 3.6rem;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: var(--raggio-piccolo);
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--superficie-tenue);
+    opacity: 0.75;
+  }
+
+  .scheda-struttura__miniatura.attiva {
+    border-color: var(--colore-primario-scuro);
+    opacity: 1;
+  }
+
+  .scheda-struttura__miniatura img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  h4 {
+    margin: 0 0 0.4rem;
+    font-size: 1.02rem;
+    color: var(--inchiostro);
+  }
+
+  .scheda-struttura__testo {
+    margin: 0 0 0.5rem;
+    white-space: pre-line;
+  }
+
+  .scheda-struttura__formula {
+    margin: 0 0 0.4rem;
+    font-weight: 700;
+    color: var(--colore-primario-scuro);
+  }
+
+  .scheda-struttura__sotto {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--testo-tenue);
+  }
+
+  .scheda-struttura__elenco {
+    margin: 0;
+    padding-left: 1.15rem;
+  }
+
+  .scheda-struttura__elenco li {
+    margin-bottom: 0.2rem;
+  }
+
+  .scheda-struttura__camere {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .scheda-struttura__camere li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+
+  .scheda-struttura__camere img {
+    flex: 0 0 6.5rem;
+    width: 6.5rem;
+    height: 4.5rem;
+    object-fit: cover;
+    border-radius: var(--raggio-piccolo);
+  }
+
+  .scheda-struttura__camere p {
+    margin: 0.15rem 0 0;
+    font-size: 0.9rem;
+    color: var(--testo-tenue);
+  }
+
+  .scheda-struttura__servizi {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.5rem 1.25rem;
+  }
+
+  .elenco-servizi {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .elenco-servizi li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.92rem;
+  }
+</style>

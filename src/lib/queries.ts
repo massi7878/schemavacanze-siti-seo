@@ -682,6 +682,20 @@ export async function getOffertaStruttura(strutturaSlug: string) {
 
 // Solo la descrizione di una struttura (o nave): serve alla pagina offerta, che la mostra
 // dentro la scheda senza rimandare alla pagina della struttura.
+// Scheda completa di una struttura trovata per nome (es. l'hotel del soggiorno di una crociera, che l'offerta
+// riporta solo come nome). Se nell'anagrafica non c'e' (o non e' visibile sul sito) restituisce null.
+export async function getStrutturaCompletaPerNome(nome: string) {
+  const { data } = await supabase
+    .from('strutture')
+    .select('slug')
+    .ilike('nome', nome.trim())
+    .eq('attiva', true).eq('visibile_sito', true)
+    .not('slug', 'is', null)
+    .limit(1)
+    .maybeSingle()
+  return data?.slug ? getStrutturaCompleta(data.slug) : null
+}
+
 export async function getDescrizioneStruttura(slug: string): Promise<string | null> {
   const { data } = await supabase
     .from('strutture')
