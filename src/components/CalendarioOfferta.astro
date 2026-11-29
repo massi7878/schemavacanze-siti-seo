@@ -197,6 +197,15 @@ const prima = partenze.find(p => p.stato !== 'esaurita')?.data_partenza ?? parte
     }
 
     function aggiorna() {
+      // bambini e infant si compilano solo quando ci sono gia' almeno 2 adulti
+      const inputRighe = [...righeBox.querySelectorAll<HTMLInputElement>('input[data-riga]')]
+      const adultiScelti = quantita().reduce((n, v, i) => (righe[i] && !eBambino(righe[i].t) ? n + v : n), 0)
+      const bloccaBambini = adultiScelti < 2
+      inputRighe.forEach((inp, i) => {
+        if (!righe[i] || !eBambino(righe[i].t)) return
+        inp.disabled = bloccaBambini
+        if (bloccaBambini) inp.value = '0'
+      })
       const c = calcolo()
       conto.innerHTML = c.voci.length
         ? `<span>Il tuo preventivo</span><ul>${c.voci.map(v => `<li><span>${esc(v.testo)}</span><b>${euro(v.importo)}</b></li>`).join('')}</ul><p class="cal__totale">Totale indicativo <strong>${euro(c.totale)}</strong></p>`
@@ -209,7 +218,7 @@ const prima = partenze.find(p => p.stato !== 'esaurita')?.data_partenza ?? parte
         if (info) info.textContent = q[i] ? `${q[i]} ${chi(r.t, q[i])}` : ''
         if (importo) importo.textContent = q[i] ? euro(q[i] * r.e) : ''
       })
-      esitoEl.textContent = ''
+      esitoEl.textContent = bloccaBambini && righe.some(r => eBambino(r.t)) ? 'Bambini e infant si aggiungono con almeno 2 adulti.' : ''
       if (tastoRichiedi) tastoRichiedi.disabled = c.persone < 1 || c.adulti < 1
       if (c.persone > 0 && c.adulti < 1) esitoEl.textContent = 'Serve almeno un adulto.'
     }
@@ -325,10 +334,9 @@ const prima = partenze.find(p => p.stato !== 'esaurita')?.data_partenza ?? parte
   /* una riga di prezzo: nome e prezzo a persona | quante persone; sotto, "2 adulti · 1 camera doppia" | totale della riga */
   .preventivo__riga {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'nome qta'
-      'nome importo';
+    /* nome e prezzo a persona | casella | prezzo della riga, tutto sulla stessa linea */
+    grid-template-columns: minmax(0, 1fr) auto 4.6rem;
+    grid-template-areas: 'nome qta importo';
     align-items: center;
     gap: 0.15rem 0.6rem;
     padding: 0.45rem 0;
@@ -387,7 +395,7 @@ const prima = partenze.find(p => p.stato !== 'esaurita')?.data_partenza ?? parte
   }
 
   .preventivo__importo:empty {
-    display: none;
+    visibility: hidden;
   }
 
   .datario-offerta .cal__totale {
