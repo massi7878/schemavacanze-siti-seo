@@ -2,7 +2,6 @@
 import BarraCondividi from '../BarraCondividi.astro'
 import CalendarioPartenze from './CalendarioPartenze.astro'
 import SupplementiFacoltativi from './SupplementiFacoltativi.astro'
-import MiniatureGalleria from './MiniatureGalleria.astro'
 import { euro } from '../../lib/offerte'
 import { PASTI, etichettaGiorni, type DatiPaginaTour } from '../../lib/tourPagina'
 import { slugPaese } from '../../lib/slugPaese'
@@ -40,8 +39,11 @@ const { t, immagini, partenze, prezzoMin, incluso, nonIncluso, paesi, cancellazi
 <main class="contenitore pagina-tour">
   <div class="colonne">
     <div class="colonna-principale">
-      {immagini.length > 0 && <img class="galleria__grande" data-foto-principale src={immagini[0]} alt={t.nome} />}
-      <MiniatureGalleria immagini={immagini} nome={t.nome} />
+      {immagini.length > 0 && (
+        <div data-galleria={immagini.length > 1 ? '' : undefined} data-foto={immagini.length > 1 ? JSON.stringify(immagini) : undefined}>
+          <img class="galleria__grande" src={immagini[0]} alt={t.nome} data-galleria-img />
+        </div>
+      )}
 
       <BarraCondividi url={d.urlCanonica} titolo={t.nome} testo={d.testoCondivisione} slug={t.slug} immagine={d.copertina} />
 
@@ -225,19 +227,6 @@ const { t, immagini, partenze, prezzoMin, incluso, nonIncluso, paesi, cancellazi
     object-fit: cover;
     border-radius: var(--raggio);
     box-shadow: var(--ombra-foto);
-  }
-
-  .galleria__miniature {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    gap: 0.5rem;
-  }
-
-  .galleria__miniature img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    border-radius: var(--raggio-piccolo);
   }
 
   .blocco {

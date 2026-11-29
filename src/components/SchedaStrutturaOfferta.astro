@@ -25,17 +25,9 @@ const foto = galleria.slice(0, 12)
 
 <div class="scheda-struttura" data-scheda-struttura={id}>
   {foto.length > 0 && (
-    <div class="scheda-struttura__foto">
-      <img class="scheda-struttura__grande" src={fotoOttimizzata(foto[0], 828)} alt={s.nome} loading="lazy" decoding="async" data-grande />
-      {foto.length > 1 && (
-        <div class="scheda-struttura__miniature">
-          {foto.map((url, i) => (
-            <button type="button" class={`scheda-struttura__miniatura${i === 0 ? ' attiva' : ''}`} data-foto={url} aria-label={`Foto ${i + 1} di ${foto.length}`}>
-              <img src={fotoOttimizzata(url, 640)} alt="" loading="lazy" decoding="async" />
-            </button>
-          ))}
-        </div>
-      )}
+    <div class="scheda-struttura__foto" data-galleria={foto.length > 1 ? '' : undefined} data-foto={foto.length > 1 ? JSON.stringify(foto) : undefined}>
+      <img class="scheda-struttura__grande" src={fotoOttimizzata(foto[0], 828)} alt={s.nome} loading="lazy" decoding="async" data-galleria-img />
+      {foto.length > 1 && <div data-galleria-puntini></div>}
     </div>
   )}
 
@@ -113,21 +105,6 @@ const foto = galleria.slice(0, 12)
   )}
 </div>
 
-<script>
-  // clic su una miniatura: diventa la foto grande della sua scheda
-  document.querySelectorAll<HTMLElement>('[data-scheda-struttura]').forEach(scheda => {
-    const grande = scheda.querySelector<HTMLImageElement>('[data-grande]')
-    scheda.querySelectorAll<HTMLButtonElement>('[data-foto]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!grande || !btn.dataset.foto) return
-        grande.src = btn.dataset.foto
-        grande.removeAttribute('srcset')
-        scheda.querySelectorAll('.scheda-struttura__miniatura').forEach(b => b.classList.toggle('attiva', b === btn))
-      })
-    })
-  })
-</script>
-
 <style>
   .scheda-struttura {
     display: grid;
@@ -146,37 +123,6 @@ const foto = galleria.slice(0, 12)
     object-fit: cover;
     border-radius: var(--raggio);
     box-shadow: var(--ombra-foto);
-  }
-
-  .scheda-struttura__miniature {
-    display: flex;
-    gap: 0.4rem;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-  }
-
-  .scheda-struttura__miniatura {
-    flex: 0 0 5.2rem;
-    height: 3.6rem;
-    padding: 0;
-    border: 2px solid transparent;
-    border-radius: var(--raggio-piccolo);
-    overflow: hidden;
-    cursor: pointer;
-    background: var(--superficie-tenue);
-    opacity: 0.75;
-  }
-
-  .scheda-struttura__miniatura.attiva {
-    border-color: var(--colore-primario-scuro);
-    opacity: 1;
-  }
-
-  .scheda-struttura__miniatura img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
   }
 
   h4 {

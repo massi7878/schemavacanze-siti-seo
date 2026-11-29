@@ -40,6 +40,8 @@ const tour = o.tour
 
 const immagini = [...new Set([...(o.immagini ?? []), ...(tour?.galleria ?? [])])]
 const copertina = o.immagine_url ?? immagini[0] ?? null
+// foto che scorrono in alto: la copertina per prima, poi tutte le altre senza doppioni
+const fotoOfferta = [...new Set([copertina, ...immagini].filter((u): u is string => Boolean(u)))].slice(0, 24)
 const urlCanonica = new URL(`/offerte/${o.slug}/`, Astro.site).toString()
 const urlImmagineCondivisione = copertina ? new URL(`/offerte/${o.slug}/condividi.jpg`, Astro.site).toString() : null
 
@@ -144,7 +146,12 @@ function giorniTappa(da: number, a: number | null) {
   <main class="contenitore pagina-offerta">
     <div class="pagina-offerta__colonne">
       <article class="pagina-offerta__principale">
-        {copertina && <img class="pagina-offerta__copertina" src={copertina} alt={o.titolo} />}
+        {copertina && (
+          <div class="pagina-offerta__quadro" data-galleria={fotoOfferta.length > 1 ? '' : undefined} data-foto={fotoOfferta.length > 1 ? JSON.stringify(fotoOfferta) : undefined}>
+            <img class="pagina-offerta__copertina" src={copertina} alt={o.titolo} data-galleria-img />
+            {fotoOfferta.length > 1 && <div data-galleria-puntini></div>}
+          </div>
+        )}
         <p class="pagina-offerta__tipo">
           {NOME_TIPO_OFFERTA[o.tipo] ?? 'Offerta'}
           {luogo && <span> · {luogo}</span>}
@@ -352,15 +359,6 @@ function giorniTappa(da: number, a: number | null) {
           </section>
         )}
 
-        {immagini.length > 1 && (
-          <section class="blocco">
-            <h2>Foto</h2>
-            <div class="galleria">
-              {immagini.slice(1, 13).map(u => <img src={u} alt="" loading="lazy" />)}
-            </div>
-          </section>
-        )}
-
         <p class="piccolo nota-finale">I prezzi sono indicativi e soggetti a disponibilità: la conferma arriva dopo la richiesta. Rif. OFF-{o.codice}.</p>
       </article>
 
@@ -459,7 +457,11 @@ function giorniTappa(da: number, a: number | null) {
     object-fit: cover;
     border-radius: var(--raggio);
     box-shadow: var(--ombra-foto);
-    margin-bottom: 1.75rem;
+    display: block;
+  }
+
+  .pagina-offerta__quadro {
+    margin-bottom: 1.5rem;
   }
 
   .pagina-offerta__tipo {
@@ -774,19 +776,6 @@ function giorniTappa(da: number, a: number | null) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 0 2rem;
-  }
-
-  .galleria {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: 0.6rem;
-  }
-
-  .galleria img {
-    width: 100%;
-    height: 7.5rem;
-    object-fit: cover;
-    border-radius: var(--raggio-piccolo);
   }
 
   .nota-finale {

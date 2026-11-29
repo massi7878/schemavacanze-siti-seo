@@ -42,18 +42,72 @@ const conSezioni = Astro.slots.has('sezioni')
 </section>
 
 <script>
+  // Le foto della copertina scorrono da sole; sotto compaiono i puntini (come nelle altre gallery): un clic cambia foto.
   document.querySelectorAll<HTMLElement>('[data-copertina][data-slideshow="true"]').forEach(copertina => {
-    const foto = copertina.querySelectorAll<HTMLElement>('.copertina__foto')
+    const foto = [...copertina.querySelectorAll<HTMLElement>('.copertina__foto')]
     let indice = 0
-    setInterval(() => {
+    let timer: number | undefined
+    const contenitore = document.createElement('div')
+    contenitore.className = 'galleria-puntini copertina__puntini'
+    contenitore.setAttribute('role', 'group')
+    contenitore.setAttribute('aria-label', 'Scegli la foto')
+    const puntini = foto.map((_, i) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'galleria-puntini__punto'
+      b.setAttribute('aria-label', `Foto ${i + 1} di ${foto.length}`)
+      b.addEventListener('click', () => {
+        vai(i)
+        riparti()
+      })
+      contenitore.appendChild(b)
+      return b
+    })
+    copertina.appendChild(contenitore)
+
+    function vai(n: number) {
       foto[indice].style.opacity = '0'
-      indice = (indice + 1) % foto.length
+      indice = (n + foto.length) % foto.length
       foto[indice].style.opacity = '1'
-    }, 5500)
+      puntini.forEach((p, i) => {
+        p.classList.toggle('galleria-puntini__punto--attivo', i === indice)
+        if (i === indice) p.setAttribute('aria-current', 'true')
+        else p.removeAttribute('aria-current')
+      })
+    }
+    function riparti() {
+      window.clearInterval(timer)
+      timer = window.setInterval(() => vai(indice + 1), 5500)
+    }
+    vai(0)
+    riparti()
   })
 </script>
 
 <style is:global>
+  /* puntini in basso al centro della copertina, chiari sulla foto */
+  .copertina__puntini {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.35rem;
+    z-index: 3;
+    padding: 0;
+  }
+
+  /* con piu' foto la copertina ha una fascia in fondo per i puntini, cosi' non finiscono sotto il pannello dei filtri */
+  .copertina[data-slideshow='true'] {
+    padding-bottom: 1.6rem;
+  }
+
+  .copertina__puntini .galleria-puntini__punto::before {
+    background: rgba(255, 255, 255, 0.55);
+  }
+
+  .copertina__puntini .galleria-puntini__punto--attivo::before {
+    background: #fff;
+  }
+
   .copertina {
     position: relative;
     display: flex;

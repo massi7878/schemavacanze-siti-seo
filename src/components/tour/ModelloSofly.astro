@@ -2,7 +2,6 @@
 import BarraCondividi from '../BarraCondividi.astro'
 import CalendarioPartenze from './CalendarioPartenze.astro'
 import SupplementiFacoltativi from './SupplementiFacoltativi.astro'
-import MiniatureGalleria from './MiniatureGalleria.astro'
 import { euro } from '../../lib/offerte'
 import { PASTI, etichettaGiorni, type DatiPaginaTour } from '../../lib/tourPagina'
 import { slugPaese } from '../../lib/slugPaese'
@@ -17,6 +16,8 @@ interface Props {
 const { d } = Astro.props
 const { t, immagini, partenze, prezzoMin, incluso, nonIncluso, paesi, cancellazione, linkTel, telefono } = d
 const tappeNome = t.tappe.filter(tp => tp.nome)
+// foto che scorrono nell'apertura: la copertina per prima, poi le altre senza doppioni
+const fotoHero = [...new Set([d.copertina, ...immagini].filter((u): u is string => Boolean(u)))]
 // Le stesse indicazioni compaiono sulla foto e nel riquadro di riepilogo a destra
 const tipoViaggio = t.tipo_viaggio === 'self' ? 'Self made' : 'Guidato'
 const guidaChip = t.guida_italiano === 'si' ? 'Guida in italiano' : t.guida_italiano === 'su_richiesta' ? 'Guida in italiano su richiesta' : t.lingue?.length > 0 ? 'Assistenza in italiano' : null
@@ -30,8 +31,8 @@ const etichettaHero = t.guida_italiano === 'si' ? 'Tour con guida in italiano' :
 
   <div class="sofly__colonne">
     <div class="sofly__principale">
-      <header class="hero">
-        {d.copertina ? <img class="hero__immagine" data-foto-principale src={d.copertina} alt={t.nome} /> : <div class="hero__immagine hero__immagine--vuota"></div>}
+      <header class="hero" data-galleria={fotoHero.length > 1 ? '' : undefined} data-foto={fotoHero.length > 1 ? JSON.stringify(fotoHero) : undefined}>
+        {d.copertina ? <img class="hero__immagine" src={d.copertina} alt={t.nome} data-galleria-img /> : <div class="hero__immagine hero__immagine--vuota"></div>}
         <div class="hero__velo"></div>
         <div class="hero__testo">
           <span class="hero__tipo">{etichettaHero}</span>
@@ -45,8 +46,6 @@ const etichettaHero = t.guida_italiano === 'si' ? 'Tour con guida in italiano' :
           </ul>
         </div>
       </header>
-
-      <MiniatureGalleria immagini={immagini} nome={t.nome} />
 
       <BarraCondividi url={d.urlCanonica} titolo={t.nome} testo={d.testoCondivisione} slug={t.slug} immagine={d.copertina} />
 
