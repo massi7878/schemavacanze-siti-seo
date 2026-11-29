@@ -1,0 +1,92 @@
+---
+// Termini d'uso (titolare 29/11/2026): pagina pubblica richiesta anche da TikTok per l'app con cui pubblichiamo i nostri
+// video dal gestionale. Dati dell'azienda presi dal gestionale, come nella pagina privacy.
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { getAzienda } from '../../lib/queries'
+
+const azienda = await getAzienda()
+const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || 'Schema Vacanze'
+const urlCanonica = new URL('/termini/', Astro.site).toString()
+---
+
+<BaseLayout titolo="Termini d'uso | Hotellando" descrizione="Le condizioni di uso del sito Hotellando e degli strumenti con cui pubblichiamo i nostri contenuti sui social." urlCanonica={urlCanonica}>
+  <main class="contenitore termini">
+    <h1>Termini d'uso</h1>
+
+    <h2>Chi siamo</h2>
+    <p>
+      Il sito Hotellando è gestito da {titolare}
+      {azienda?.indirizzo && <>, {azienda.indirizzo}</>}
+      {azienda?.telefono && <>. Telefono: {azienda.telefono}</>}.
+    </p>
+
+    <h2>Uso del sito</h2>
+    <p>
+      Il sito presenta strutture, offerte e viaggi a scopo informativo. Prezzi, date e disponibilità possono cambiare fino alla conferma:
+      fanno fede quelli indicati nel preventivo che ti inviamo. Puoi consultare il sito liberamente; non è consentito usarlo per scopi
+      illeciti o per copiarne i contenuti in modo automatico.
+    </p>
+
+    <h2>Richieste di preventivo</h2>
+    <p>
+      Una richiesta inviata dal sito non è una prenotazione e non ti impegna. Il viaggio si prenota solo dopo che hai ricevuto il nostro
+      preventivo e lo hai confermato: in quel momento valgono le condizioni del contratto di viaggio che ti consegniamo.
+    </p>
+
+    <h2>Contenuti</h2>
+    <p>
+      Testi, foto e video del sito e dei nostri profili social appartengono a {titolare} o ai rispettivi autori, che ne hanno concesso
+      l'uso. Non possono essere riutilizzati senza il nostro permesso.
+    </p>
+
+    <h2>Pubblicazione sui social</h2>
+    <p>
+      Pubblichiamo i nostri video e post su Facebook, Instagram, TikTok e YouTube anche tramite il nostro gestionale interno, collegato
+      ai social con i loro strumenti ufficiali. Il gestionale è usato solo dal nostro personale e solo per i profili e le pagine della
+      nostra azienda. Dai social leggiamo soltanto quello che serve a pubblicare (nome del profilo e stato della pubblicazione): non
+      raccogliamo dati di altri utenti e non li cediamo a terzi.
+    </p>
+
+    <h2>Responsabilità</h2>
+    <p>
+      Facciamo il possibile perché le informazioni siano corrette e aggiornate, ma possono contenere errori o non essere più valide.
+      I link verso siti esterni sono offerti per comodità: non siamo responsabili dei loro contenuti.
+    </p>
+
+    <h2>Privacy</h2>
+    <p>Come trattiamo i dati è spiegato nella pagina <a href="/privacy/">Cookie e privacy</a>.</p>
+
+    <h2>Legge e contatti</h2>
+    <p>
+      Questi termini sono regolati dalla legge italiana. Per qualsiasi domanda puoi scriverci o chiamarci
+      {azienda?.telefono && <> al {azienda.telefono}</>}.
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  .termini {
+    padding-block: 2.5rem 4rem;
+    max-width: 48rem;
+  }
+  .termini h1 {
+    font-family: var(--font-display);
+    color: var(--inchiostro);
+    font-size: 2.2rem;
+    margin: 0 0 1.5rem;
+  }
+  .termini h2 {
+    font-family: var(--font-display);
+    color: var(--inchiostro);
+    font-size: 1.25rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+  .termini p {
+    line-height: 1.65;
+    margin: 0;
+  }
+  .termini a {
+    color: var(--accento-scuro);
+    text-decoration: underline;
+  }
+</style>
