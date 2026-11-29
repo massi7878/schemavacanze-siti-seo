@@ -5,7 +5,7 @@ import CondividiOfferta from '../../components/CondividiOfferta.astro'
 import CalendarioOfferta from '../../components/CalendarioOfferta.astro'
 import SchedaStrutturaOfferta from '../../components/SchedaStrutturaOfferta.astro'
 import { getAzienda, getStrutturaCompleta, getStrutturaCompletaPerNome } from '../../lib/queries'
-import { leggiTestoOfferta, paragrafoHtml, voceHtml, type Elemento } from '../../lib/testoOfferta'
+import { leggiTestoOfferta, paragrafoHtml, testoSemplice, voceHtml, type Elemento } from '../../lib/testoOfferta'
 import { soloNumeri } from '../../lib/formato'
 import { descrizioneOfferta, titoloOfferta } from '../../lib/seoPagine'
 import {
@@ -89,7 +89,7 @@ const descrizione = descrizioneOfferta({
   notti: o.durata_notti,
   prezzoDa: prezzoDaTesto,
   prezzoTesto,
-  testo: o.testo,
+  testo: testoSemplice(o.testo),
 })
 
 const testoCondivisione = `${o.titolo}${o.prezzo_da != null ? ` — da ${euro(Number(o.prezzo_da))}` : ''}`
@@ -102,7 +102,7 @@ const grafo: Record<string, unknown>[] = [
   {
     '@type': o.tipo === 'tour' || o.tipo === 'crociera' ? 'TouristTrip' : 'Product',
     name: o.titolo,
-    description: o.testo ?? descrizione,
+    description: testoSemplice(o.testo) ?? descrizione,
     url: urlCanonica,
     ...(copertina ? { image: [copertina] } : {}),
     ...(o.prezzo_da != null

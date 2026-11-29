@@ -73,3 +73,15 @@ export function voceHtml(v: string): string {
   if (!m) return paragrafoHtml(v)
   return `<span class="voce__etichetta">${paragrafoHtml(m[1])}</span> ${paragrafoHtml(m[2])}`
 }
+
+/** Testo semplice, senza i segni del programma (##, **, "- "): per meta description e dati per Google. */
+export function testoSemplice(testo: string | null | undefined): string | null {
+  if (!testo) return null
+  const pulito = testo
+    .replace(/\r\n/g, '\n')
+    .replace(/^\s*##\s+(.+?)\s*$/gm, '$1.')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .trim()
+  return pulito || null
+}
