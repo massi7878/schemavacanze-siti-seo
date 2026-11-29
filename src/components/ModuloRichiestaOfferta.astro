@@ -59,11 +59,13 @@ function puntiDellaPartenza(p: (typeof partenze)[number]) {
 
 const puntiOfferta = punti.map(p => ({ id: p.id, nome: nomePunto(p), prezzo: null as number | null }))
 const prenotabili = partenze.filter(p => p.stato !== 'esaurita')
+// Cloudflare Turnstile (anti-bot): chiave PUBBLICA del widget di hotellando.it; in sviluppo la chiave di prova di Cloudflare
+const chiaveCaptcha = import.meta.env.DEV ? '1x00000000000000000000AA' : import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '0x4AAAAAAGYQz0cozj39Hf5x'
 const urlSupabase = import.meta.env.PUBLIC_SUPABASE_URL
 const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
 ---
 
-<dialog id="dialog-richiesta" class="richiesta" data-offerta={offertaId} data-tour={tourId} data-struttura={strutturaId} data-titolo={titolo} data-codice={codice} data-wa={numeroWa} data-pagina={urlPagina} data-url={urlSupabase} data-chiave={chiaveAnon} data-punti-offerta={JSON.stringify(puntiOfferta)}>
+<dialog id="dialog-richiesta" class="richiesta" data-offerta={offertaId} data-tour={tourId} data-struttura={strutturaId} data-titolo={titolo} data-codice={codice} data-wa={numeroWa} data-pagina={urlPagina} data-url={urlSupabase} data-chiave={chiaveAnon} data-captcha={chiaveCaptcha} data-punti-offerta={JSON.stringify(puntiOfferta)}>
   <form method="dialog" class="richiesta__modulo" id="modulo-richiesta" novalidate>
     <header class="richiesta__testata">
       <div>
@@ -157,6 +159,9 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
         <label>Non compilare questo campo<input type="text" name="sito" tabindex="-1" autocomplete="off" /></label>
       </div>
 
+      <!-- controllo anti-bot (Cloudflare Turnstile): di solito si completa da solo, senza clic -->
+      <div class="richiesta__captcha" id="richiesta-captcha"></div>
+
       <p class="richiesta__errore" id="richiesta-errore" role="alert" hidden></p>
       <p class="richiesta__nota">Nessun pagamento online: ti rispondiamo con la disponibilità e il prezzo definitivo.</p>
       <p class="richiesta__scelta">Come vuoi inviarla?</p>
@@ -198,6 +203,37 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
   const eTour = Boolean(dialog?.dataset.tour)
   const eStruttura = Boolean(dialog?.dataset.struttura)
   const eLibero = eTour || eStruttura
+  // ---- Anti-bot (Cloudflare Turnstile): il widget si carica alla prima apertura del modulo ----
+  const chiaveCaptcha = dialog?.dataset.captcha ?? ''
+  let tokenCaptcha = ''
+  let idWidget: string | null = null
+  function preparaCaptcha() {
+    const box = document.getElementById('richiesta-captcha')
+    if (!chiaveCaptcha || !box || idWidget !== null) return
+    const avvia = () => {
+      const ts = (window as any).turnstile
+      if (!ts || idWidget !== null) return
+      idWidget = ts.render(box, {
+        sitekey: chiaveCaptcha,
+        language: 'it',
+        callback: (t: string) => (tokenCaptcha = t),
+        'expired-callback': () => (tokenCaptcha = ''),
+        'error-callback': () => (tokenCaptcha = ''),
+      })
+    }
+    if ((window as any).turnstile) return avvia()
+    const s = document.createElement('script')
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    s.async = true
+    s.onload = avvia
+    document.head.appendChild(s)
+  }
+  // il token vale una volta sola: dopo ogni invio se ne prepara uno nuovo
+  function rinnovaCaptcha() {
+    tokenCaptcha = ''
+    if (idWidget !== null) (window as any).turnstile?.reset(idWidget)
+  }
+
   // dati della partenza scelta nel calendario del tour (testo del riepilogo, date, persone)
   let infoTour: { dal?: string; al?: string; adulti?: number; bambini?: number; riepilogo?: string } = {}
 
@@ -280,6 +316,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     }
     aggiornaPunti()
     dialog.showModal()
+    preparaCaptcha()
   }
 
   document.querySelectorAll<HTMLElement>('[data-apri-richiesta]').forEach(el =>
@@ -376,6 +413,18 @@ ${riepilogo}
     return { url, intestazioni, corpo, funzione: eTour ? 'crea_richiesta_tour' : eStruttura ? 'crea_richiesta_struttura' : 'crea_richiesta_offerta' }
   }
 
+  // La richiesta passa dalla funzione del server che verifica il captcha (richiesta-sito). Finche' sul server il
+  // controllo non e' ancora configurato (risposta 503) si usa la strada di prima, direttamente sul database.
+  async function registra(r: ReturnType<typeof creaRichiesta>, signal?: AbortSignal) {
+    const corpo = JSON.stringify({ funzione: r.funzione, parametri: r.corpo, token: tokenCaptcha })
+    let risposta = await fetch(`${r.url}/functions/v1/richiesta-sito`, { method: 'POST', headers: r.intestazioni, body: corpo, signal })
+    if (risposta.status === 503) {
+      risposta = await fetch(`${r.url}/rest/v1/rpc/${r.funzione}`, { method: 'POST', headers: r.intestazioni, body: JSON.stringify(r.corpo), signal })
+    }
+    rinnovaCaptcha()
+    return risposta
+  }
+
   function personeTesto(d: NonNullable<ReturnType<typeof leggiDati>>) {
     const ad = Number(d.dati.get('adulti')) || 1
     const bb = Number(d.dati.get('bambini')) || 0
@@ -435,7 +484,7 @@ ${riepilogo}
     const controllo = new AbortController()
     const scadenza = setTimeout(() => controllo.abort(), 8000)
     try {
-      const risposta = await fetch(`${r.url}/rest/v1/rpc/${r.funzione}`, { method: 'POST', headers: r.intestazioni, body: JSON.stringify(r.corpo), signal: controllo.signal })
+      const risposta = await registra(r, controllo.signal)
       salvata = risposta.ok
     } catch {
       salvata = false
@@ -482,15 +531,19 @@ ${riepilogo}
       return
     }
 
+    if (chiaveCaptcha && !tokenCaptcha) {
+      mostraErrore('Attendi un attimo: è in corso il controllo anti-spam qui sopra. Se chiede un clic, completalo e premi di nuovo Invia.')
+      return
+    }
     const r = creaRichiesta(d, 'email', infoTour.riepilogo ?? '')
     invia.disabled = true
     const testoInvia = invia.querySelector<HTMLElement>('#richiesta-invia-testo')
     if (testoInvia) testoInvia.textContent = 'Invio in corso…'
     try {
-      const risposta = await fetch(`${r.url}/rest/v1/rpc/${r.funzione}`, { method: 'POST', headers: r.intestazioni, body: JSON.stringify(r.corpo) })
+      const risposta = await registra(r)
       if (!risposta.ok) {
         const corpo = await risposta.json().catch(() => null)
-        throw new Error(corpo?.message ?? `Errore ${risposta.status}`)
+        throw new Error(corpo?.error ?? corpo?.message ?? `Errore ${risposta.status}`)
       }
       const leadId = await risposta.json()
       // la richiesta e' gia' salvata: se l'invio delle e-mail dovesse fallire non lo mostriamo
@@ -649,6 +702,14 @@ ${riepilogo}
     margin: 0;
     font-size: 0.82rem;
     color: var(--testo-tenue);
+  }
+
+  .richiesta__captcha {
+    min-height: 65px;
+  }
+
+  .richiesta__captcha:empty {
+    min-height: 0;
   }
 
   .richiesta__riepilogo {
