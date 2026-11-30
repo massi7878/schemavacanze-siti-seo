@@ -29,6 +29,7 @@ export const GET: APIRoute = async ({ site }) => {
     { loc: `${base}/strutture/`, lastmod: null },
     { loc: `${base}/destinazioni/`, lastmod: null },
     { loc: `${base}/privacy/`, lastmod: null },
+    { loc: `${base}/eliminazione-dati/`, lastmod: null },
     ...(tour.length > 0 ? [{ loc: `${base}/tour/`, lastmod: null }] : []),
     ...(tour.some(t => t.guida_italiano && t.guida_italiano !== 'no') ? [{ loc: `${base}/tour/guida-in-italiano/`, lastmod: null }] : []),
     ...paesiTour.filter(p => p.tour.length >= MIN_TOUR_INDICIZZATI).map(p => ({ loc: `${base}/tour/${p.slug}/`, lastmod: null })),

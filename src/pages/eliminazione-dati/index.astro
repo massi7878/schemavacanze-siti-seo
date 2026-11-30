@@ -1,0 +1,67 @@
+---
+// Istruzioni per chiedere la cancellazione dei dati (titolare 30/11/2026): pagina pubblica richiesta da Meta per l'app con cui
+// il gestionale legge e risponde ai messaggi di Facebook Messenger e Instagram. Dati dell'azienda presi dal gestionale.
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { getAzienda } from '../../lib/queries'
+
+const azienda = await getAzienda()
+const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || 'Schema Vacanze'
+const whatsapp = azienda?.numero_whatsapp || azienda?.cellulare || azienda?.telefono
+const urlCanonica = new URL('/eliminazione-dati/', Astro.site).toString()
+---
+
+<BaseLayout titolo="Cancellazione dei dati | Hotellando" descrizione="Come chiedere la cancellazione dei dati e dei messaggi che ci hai inviato su WhatsApp, Facebook o Instagram." urlCanonica={urlCanonica}>
+  <main class="contenitore eliminazione">
+    <h1>Cancellazione dei tuoi dati</h1>
+
+    <h2>Quali dati conserviamo</h2>
+    <p>
+      Se ci hai scritto su WhatsApp, Facebook Messenger o Instagram, o hai inviato una richiesta di preventivo dal sito, nel nostro gestionale
+      ci sono il tuo nome, i tuoi recapiti, i messaggi e gli allegati che ci hai inviato e le richieste di viaggio collegate.
+    </p>
+
+    <h2>Come chiedere la cancellazione</h2>
+    <p>
+      Scrivici, dallo stesso canale che hai usato per contattarci, il messaggio «Cancellate i miei dati»:
+      {whatsapp && <> su WhatsApp al numero {whatsapp},</>} alla nostra Pagina Facebook o al nostro account Instagram.
+      {azienda?.telefono && <> Puoi anche chiamarci al {azienda.telefono}.</>}
+    </p>
+    <p>
+      Entro 30 giorni cancelliamo dal gestionale i tuoi dati, i messaggi e le richieste collegate, e ti confermiamo l'avvenuta cancellazione.
+      Restano solo i documenti che la legge ci obbliga a conservare (ad esempio quelli fiscali di un viaggio già acquistato).
+    </p>
+
+    <h2>Chi tratta i dati</h2>
+    <p>
+      {titolare}
+      {azienda?.indirizzo && <>, {azienda.indirizzo}</>}. Maggiori informazioni nella pagina <a href="/privacy/">Cookie e privacy</a>.
+    </p>
+  </main>
+</BaseLayout>
+
+<style>
+  .eliminazione {
+    padding-block: 2.5rem 4rem;
+    max-width: 48rem;
+  }
+  .eliminazione h1 {
+    font-family: var(--font-display);
+    color: var(--inchiostro);
+    font-size: 2.2rem;
+    margin: 0 0 1.5rem;
+  }
+  .eliminazione h2 {
+    font-family: var(--font-display);
+    color: var(--inchiostro);
+    font-size: 1.25rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+  .eliminazione p {
+    line-height: 1.65;
+    margin: 0 0 0.6rem;
+  }
+  .eliminazione a {
+    color: var(--accento-scuro);
+    text-decoration: underline;
+  }
+</style>
