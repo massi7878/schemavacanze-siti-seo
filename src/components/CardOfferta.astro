@@ -4,9 +4,10 @@ import { fotoOttimizzata, LARGHEZZE_FOTO } from '../lib/immagini'
 
 interface Props {
   offerta: OffertaElenco
+  scaduta?: boolean
 }
 
-const { offerta } = Astro.props
+const { offerta, scaduta = false } = Astro.props
 
 // Cosa mostrare come "quando": la prossima partenza se ce ne sono, altrimenti il periodo di validita'
 const prossima = offerta.partenze[0]?.data_partenza ?? offerta.prossima_partenza
@@ -17,17 +18,17 @@ const quando = prossima
     : null
 ---
 
-<a class="card-offerta" href={urlOfferta(offerta.slug)}>
+<a class:list={['card-offerta', scaduta && 'offerta-scaduta']} href={urlOfferta(offerta.slug)}>
   <div class="card-offerta__immagine">
     {offerta.immagine_url
       ? <img src={fotoOttimizzata(offerta.immagine_url, LARGHEZZE_FOTO.scheda)} alt={offerta.titolo} loading="lazy" decoding="async" />
       : <span class="card-offerta__segnaposto" aria-hidden="true">{offerta.titolo.charAt(0)}</span>}
-    <span class="card-offerta__tipo">{NOME_TIPO_OFFERTA[offerta.tipo] ?? 'Offerta'}</span>
+    <span class="card-offerta__tipo">{scaduta ? 'Offerta scaduta' : (NOME_TIPO_OFFERTA[offerta.tipo] ?? 'Offerta')}</span>
   </div>
   <div class="card-offerta__corpo">
     {offerta.destinazione_nome && <span class="card-offerta__luogo">{offerta.destinazione_nome}</span>}
-    <span class="card-offerta__titolo">{offerta.titolo}</span>
-    <div class="card-offerta__dettagli">
+    <span class="card-offerta__titolo barrato">{offerta.titolo}</span>
+    <div class="card-offerta__dettagli barrato">
       {quando && <span>{quando}</span>}
       {offerta.durata_notti != null && <span>{offerta.durata_notti} notti</span>}
       {offerta.trasporto_incluso && <span>Trasporto incluso</span>}
@@ -38,7 +39,7 @@ const quando = prossima
       </div>
     )}
     {offerta.prezzo_da != null && (
-      <p class="card-offerta__prezzo">
+      <p class="card-offerta__prezzo barrato">
         da <strong>{euro(Number(offerta.prezzo_da))}</strong>
       </p>
     )}

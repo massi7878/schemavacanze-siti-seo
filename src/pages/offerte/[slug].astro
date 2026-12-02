@@ -25,7 +25,7 @@ export const prerender = false
 
 const { slug } = Astro.params
 const o = await getOffertaPubblica(slug as string)
-// offerta non piu' attiva (o indirizzo sbagliato): pagina "non trovata" con codice 404 (un 302 verso l'elenco
+// offerta non attiva (o indirizzo sbagliato): pagina "non trovata" con codice 404 (un 302 verso l'elenco
 // per Google e' un errore "soft 404")
 if (!o) return Astro.rewrite('/404')
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600')
@@ -34,7 +34,9 @@ const azienda = await getAzienda()
 const canali = o.canali_richiesta ?? []
 const numeroWa = soloNumeri(azienda?.numero_whatsapp)
 // la richiesta passa dal modulo (nome, e-mail, persone...): si invia su WhatsApp o per e-mail
-const richiedibile = canali.includes('email') || (canali.includes('whatsapp') && Boolean(numeroWa))
+// un'offerta scaduta resta visibile (bianco e nero, sbarrata) ma non si puo' piu' richiedere
+const scaduta = o.scaduta === true
+const richiedibile = !scaduta && (canali.includes('email') || (canali.includes('whatsapp') && Boolean(numeroWa)))
 const telefono = azienda?.telefono || azienda?.cellulare
 const tour = o.tour
 
@@ -83,7 +85,7 @@ const luogo = o.destinazione?.nome ?? o.struttura?.localita ?? null
 
 // titolo e descrizione nascono dai dati dell'offerta (tipo, luogo, notti, prezzo da)
 const prezzoDaTesto = o.prezzo_da != null ? euro(Number(o.prezzo_da)) : null
-const titolo = titoloOfferta({ titolo: o.titolo, luogo, notti: o.durata_notti, prezzoDa: prezzoDaTesto })
+const titolo = scaduta ? `${o.titolo} (offerta scaduta) | Hotellando` : titoloOfferta({ titolo: o.titolo, luogo, notti: o.durata_notti, prezzoDa: prezzoDaTesto })
 const descrizione = descrizioneOfferta({
   titolo: o.titolo,
   tipo: NOME_TIPO_OFFERTA[o.tipo] ?? 'Offerta',
@@ -107,7 +109,7 @@ const grafo: Record<string, unknown>[] = [
     description: testoSemplice(o.testo) ?? descrizione,
     url: urlCanonica,
     ...(copertina ? { image: [copertina] } : {}),
-    ...(o.prezzo_da != null
+    ...(o.prezzo_da != null && !scaduta
       ? { offers: { '@type': 'Offer', priceCurrency: 'EUR', price: o.prezzo_da, availability: 'https://schema.org/InStock', url: urlCanonica } }
       : {}),
   },
@@ -143,7 +145,7 @@ function giorniTappa(da: number, a: number | null) {
     </div>
   </section>
 
-  <main class="contenitore pagina-offerta">
+  <main class:list={['contenitore', 'pagina-offerta', scaduta && 'offerta-scaduta']}>
     <div class="pagina-offerta__colonne">
       <article class="pagina-offerta__principale">
         {copertina && (
@@ -156,9 +158,10 @@ function giorniTappa(da: number, a: number | null) {
           {NOME_TIPO_OFFERTA[o.tipo] ?? 'Offerta'}
           {luogo && <span> · {luogo}</span>}
         </p>
-        <h1>{o.titolo}</h1>
+        {scaduta && <p class="avviso-scaduta">Offerta scaduta</p>}
+        <h1 class="barrato">{o.titolo}</h1>
         {(o.sottotitolo || tour?.sottotitolo) && <p class="sottotitolo">{o.sottotitolo || tour?.sottotitolo}</p>}
-        {o.tag.length > 0 && (
+        {!scaduta && o.tag.length > 0 && (
           <p class="tag">
             {o.tag.map(t => <span class="pillola">{t}</span>)}
           </p>
@@ -365,7 +368,7 @@ function giorniTappa(da: number, a: number | null) {
       <aside class="pagina-offerta__laterale">
         <div class="scheda-richiesta" id="datario">
           {o.prezzo_da != null ? (
-            <p class="scheda-richiesta__prezzo">
+            <p class="scheda-richiesta__prezzo barrato">
               <span>a partire da</span>
               <strong>{euro(Number(o.prezzo_da))}</strong>
               <span>{prezzoTesto}</span>
@@ -382,20 +385,21 @@ function giorniTappa(da: number, a: number | null) {
             {richiedibile && partenze.length === 0 && (
               <button type="button" class="pulsante" data-apri-richiesta>Richiedi disponibilità</button>
             )}
-            {canali.includes('telefono') && telefono && (
+            {scaduta && <a class="pulsante" href="/offerte/">Vedi le offerte in corso</a>}
+            {!scaduta && canali.includes('telefono') && telefono && (
               <a class="pulsante pulsante--chiaro" href={`tel:${telefono.replace(/\s+/g, '')}`}>Chiama {telefono}</a>
             )}
           </div>
-          <p class="piccolo">Nessun pagamento online: ti rispondiamo con la disponibilità.</p>
+          <p class="piccolo">{scaduta ? "Questa offerta è scaduta e non si può più richiedere." : "Nessun pagamento online: ti rispondiamo con la disponibilità."}</p>
 
-          <CondividiOfferta
+          {!scaduta && <CondividiOfferta
             url={urlCanonica}
             titolo={o.titolo}
             testo={testoCondivisione}
             slug={o.slug}
             immagine={copertina}
             immagineCondivisione={urlImmagineCondivisione ? `/offerte/${o.slug}/condividi.jpg` : null}
-          />
+          />}
         </div>
       </aside>
     </div>
@@ -476,6 +480,16 @@ function giorniTappa(da: number, a: number | null) {
   h1 {
     font-size: clamp(1.8rem, 1.3rem + 2vw, 2.8rem);
     margin-bottom: 0.5rem;
+  }
+
+  .avviso-scaduta {
+    width: fit-content;
+    margin: 0 0 0.6rem;
+    padding: 0.35em 0.9em;
+    border-radius: 999px;
+    background: var(--inchiostro);
+    color: #fff;
+    font-weight: 700;
   }
 
   .sottotitolo {

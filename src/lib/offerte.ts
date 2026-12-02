@@ -69,6 +69,7 @@ export interface OffertaElenco {
 
 export interface OffertaDettaglio {
   id: string
+  scaduta?: boolean
   codice: number
   slug: string
   tipo: TipoOfferta
@@ -162,6 +163,13 @@ export function getOffertePubbliche(): Promise<OffertaElenco[]> {
     cacheElenco = null
   })
   return promessa
+}
+
+// Offerte scadute: restano nell'elenco in bianco e nero e sbarrate. Se la lettura fallisce si vedono solo quelle in corso.
+export async function getOfferteScadute(): Promise<OffertaElenco[]> {
+  const { data, error } = await supabase.rpc('offerte_scadute')
+  if (error) console.error('offerte_scadute:', error.message)
+  return (data ?? []) as OffertaElenco[]
 }
 
 export async function getOffertaPubblica(slug: string): Promise<OffertaDettaglio | null> {

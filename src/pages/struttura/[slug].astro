@@ -608,7 +608,7 @@ const sezioniTab = [
 
 <script>
   // Le offerte della struttura si leggono al momento della visita (stessa funzione del database
-  // usata dal gestionale): un'offerta nuova o scaduta compare/sparisce senza ripubblicare il sito.
+  // usata dal gestionale): un'offerta nuova compare, e una scaduta diventa sbarrata, senza ripubblicare il sito.
   const sezione = document.querySelector<HTMLElement>('#offerta')
   const slugStruttura = sezione?.dataset.slug
   const urlBase = sezione?.dataset.url
@@ -641,11 +641,11 @@ const sezioniTab = [
           else if (o.valida_dal && o.valida_al) dettagli.push(`${dataBreve(o.valida_dal)} – ${dataBreve(o.valida_al)}`)
           if (o.notti) dettagli.push(`${o.notti} notti`)
           if (o.trattamento) dettagli.push(esc(o.trattamento))
-          return `<div class="offerta-struttura__voce">
-            <h2 class="sezione__titolo">${esc(o.titolo)}</h2>
-            <div class="offerta-struttura__dettagli">${dettagli.map(d => `<span>${d}</span>`).join('')}</div>
-            ${o.prezzo_da != null ? `<p class="offerta-struttura__prezzo">da <strong>${Math.round(Number(o.prezzo_da))}€</strong> <span>a persona</span></p>` : ''}
-            <a class="pulsante" href="/offerte/${encodeURIComponent(o.slug)}/">Vedi l'offerta e richiedi disponibilità</a>
+          return `<div class="offerta-struttura__voce${o.scaduta ? ' offerta-scaduta' : ''}">
+            <h2 class="sezione__titolo barrato">${esc(o.titolo)}</h2>
+            <div class="offerta-struttura__dettagli barrato">${dettagli.map(d => `<span>${d}</span>`).join('')}</div>
+            ${o.prezzo_da != null ? `<p class="offerta-struttura__prezzo barrato">da <strong>${Math.round(Number(o.prezzo_da))}€</strong> <span>a persona</span></p>` : ''}
+            ${o.scaduta ? '<p><strong>Offerta scaduta</strong></p>' : `<a class="pulsante" href="/offerte/${encodeURIComponent(o.slug)}/">Vedi l'offerta e richiedi disponibilità</a>`}
           </div>`
         })
         .join('')

@@ -384,3 +384,12 @@ label:has(input:focus-visible) {
     transition: none;
   }
 }
+
+/* offerte scadute (elenco, pagina dell'offerta, scheda struttura): bianco e nero e sbarrate */
+.offerta-scaduta {
+  filter: grayscale(1);
+}
+
+.offerta-scaduta .barrato {
+  text-decoration: line-through;
+}

@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro'
 import CardOfferta from '../../components/CardOfferta.astro'
 import CopertinaSezione from '../../components/CopertinaSezione.astro'
 import { getSlideshow } from '../../lib/queries'
-import { getFiltriOfferte, getOffertePubbliche, NOME_TIPO_OFFERTA, NOME_TIPO_PUNTO } from '../../lib/offerte'
+import { getFiltriOfferte, getOffertePubbliche, getOfferteScadute, NOME_TIPO_OFFERTA, NOME_TIPO_PUNTO } from '../../lib/offerte'
 
 // Generata al momento della richiesta (cache breve su Vercel): le offerte salvate nel gestionale
 // compaiono senza ripubblicare il sito.
@@ -11,6 +11,7 @@ export const prerender = false
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600')
 
 const offerte = await getOffertePubbliche()
+const scadute = await getOfferteScadute()
 const slide = await getSlideshow('offerte')
 const filtri = await getFiltriOfferte()
 const tipiPresenti = [...new Set(offerte.map(o => o.tipo))]
@@ -161,11 +162,17 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
 
   <main class="contenitore pagina-offerte" data-url-supabase={urlSupabase} data-chiave={chiaveAnon}>
 
-    {offerte.length > 0 ? (
+    {offerte.length + scadute.length > 0 ? (
       <ul class="griglia-offerte" id="griglia-offerte">
         {offerte.map(o => (
           <li data-id={o.id} data-testo={`${o.titolo} ${o.destinazione_nome ?? ''} ${o.area ?? ''}`}>
             <CardOfferta offerta={o} />
+          </li>
+        ))}
+        {/* in fondo, e solo senza filtri: la ricerca del database trova quelle in corso */}
+        {scadute.map(o => (
+          <li data-id={o.id} data-testo={`${o.titolo} ${o.destinazione_nome ?? ''} ${o.area ?? ''}`}>
+            <CardOfferta offerta={o} scaduta />
           </li>
         ))}
       </ul>
