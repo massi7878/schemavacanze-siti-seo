@@ -1,0 +1,84 @@
+/* Vivace: il catalogo da banco. Fasce piene nel colore dell'agenzia, logo su un'etichetta bianca, prima pagina meta' colore e meta' foto,
+   prezzi grandi. */
+html[data-grafica='vivace']:not(#g) {
+  --sfondo: var(--velo-1);
+  --superficie: #fff;
+  --superficie-tenue: var(--velo-2);
+  --inchiostro: #000;
+  --testo: #1b1d1f;
+  --testo-tenue: #53575c;
+  --bordo: var(--velo-3);
+  --raggio: 14px;
+  --raggio-piccolo: 10px;
+  --ombra: none;
+  --ombra-foto: none;
+  --font-display: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+  --font-testo: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+  --colore-primario-scuro: var(--forte);
+  --accento: var(--secondo);
+}
+html[data-grafica='vivace']:not(#g) :is(h1, h2, h3) { font-weight: 800; letter-spacing: -0.03em; }
+
+/* fascia piena; il logo pende su un'etichetta bianca, cosi' si legge con qualsiasi colore */
+html[data-grafica='vivace']:not(#g) .testata-sito { background: var(--fascia); border-bottom: 0; }
+html[data-grafica='vivace']:not(#g) .testata-sito__interno { padding-block: 0; min-height: 5.4rem; }
+html[data-grafica='vivace']:not(#g) .testata-sito__logo { position: relative; z-index: 5; align-self: flex-start; padding: 1.3rem 1.4rem 1.2rem; margin-bottom: -1.8rem; background: #fff; border-radius: 0 0 var(--raggio) var(--raggio); color: #000; text-decoration: none; }
+html[data-grafica='vivace']:not(#g) :is(.testata-sito__nav > a, .menu-tendina > summary) { color: var(--su-fascia); font-size: 1.08rem; }
+html[data-grafica='vivace']:not(#g) :is(.testata-sito__nav > a:hover, .menu-tendina > summary:hover, .menu-tendina[open] > summary) { color: var(--su-fascia); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
+html[data-grafica='vivace']:not(#g) .menu-tendina > summary::after { color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .testata-sito__contatti :is(.contatto-verde, .contatto-verde__icona, .contatto-verde__numero) { color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .testata-sito__hamburger span { background: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .testata-sito__mobile { background: #fff; padding-top: 2.6rem; }
+
+/* prima pagina: colore a sinistra con il titolo, foto a destra */
+html[data-grafica='vivace']:not(#g) .slide-home { min-height: 38rem; background: var(--fascia); }
+html[data-grafica='vivace']:not(#g) .slide-home__slide { background-position: center; }
+html[data-grafica='vivace']:not(#g) .slide-home__velo { display: none; }
+html[data-grafica='vivace']:not(#g) .slide-home__titolo { color: var(--su-fascia); text-shadow: none; line-height: 0.95; font-size: clamp(2.8rem, 1.6rem + 4.2vw, 5.6rem); }
+html[data-grafica='vivace']:not(#g) .slide-home__testo p { color: var(--su-fascia); text-shadow: none; font-size: 1.25rem; }
+html[data-grafica='vivace']:not(#g) .slide-home__tasto { background: #fff; color: #000; font-size: 1.1rem; }
+html[data-grafica='vivace']:not(#g) .slide-home__tasto:hover { background: var(--superficie-tenue); }
+html[data-grafica='vivace']:not(#g) .slide-home__freccia { display: none; }
+@media (min-width: 761px) {
+  html[data-grafica='vivace']:not(#g) .slide-home__slide { left: 46%; border-radius: 9rem 0 0 0; overflow: visible; }
+  html[data-grafica='vivace']:not(#g) .slide-home__testo { position: absolute; right: 100%; top: 50%; width: 85.2%; transform: translateY(-55%); margin: 0; padding: 2rem 2.5rem 2rem max(1.5rem, calc((100vw - 92rem) / 2 + 1.5rem)); }
+  html[data-grafica='vivace']:not(#g) .slide-home__sezioni { right: auto; justify-content: flex-start; padding-left: max(1.5rem, calc((100vw - 92rem) / 2 + 1.5rem)); width: 46%; bottom: 2.4rem; }
+  html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni { justify-content: flex-start; }
+  html[data-grafica='vivace']:not(#g) .slide-home__punti { left: 46%; }
+}
+@media (max-width: 760px) {
+  html[data-grafica='vivace']:not(#g) .slide-home { min-height: 41rem; }
+  html[data-grafica='vivace']:not(#g) .slide-home__slide { inset: 0 0 24rem; border-radius: 0 0 0 5rem; overflow: visible; }
+  html[data-grafica='vivace']:not(#g) .slide-home__testo { position: absolute; top: 100%; left: 0; right: 0; padding-block: 1.6rem 0; }
+  html[data-grafica='vivace']:not(#g) .slide-home__sezioni { bottom: 1.6rem; padding-inline: 1.5rem; justify-content: flex-start; }
+  html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni { justify-content: flex-start; }
+  html[data-grafica='vivace']:not(#g) .slide-home__punti { bottom: 25rem; }
+}
+html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni__voce { background: transparent; backdrop-filter: none; border: 2px solid var(--su-fascia); color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni__voce:hover { background: #fff; color: #000; }
+
+html[data-grafica='vivace']:not(#g) .esplora__titolo { text-transform: none; letter-spacing: -0.02em; font-size: 1.35rem; font-weight: 800; color: #000; }
+html[data-grafica='vivace']:not(#g) .esplora__pillole .pillola { background: #fff; border: 2px solid var(--forte); color: #000; font-size: 1rem; }
+html[data-grafica='vivace']:not(#g) .pagina-home__titolo { font-size: clamp(2rem, 1.4rem + 2vw, 3.2rem); }
+html[data-grafica='vivace']:not(#g) .pulsante { background: var(--forte); }
+
+/* schede: nome su una fascia di colore attaccata alla foto, prezzo grande */
+html[data-grafica='vivace']:not(#g) :is(.scheda-struttura, .card-tour, .card-offerta) { border: 0; }
+html[data-grafica='vivace']:not(#g) .griglia-strutture > li { display: flex; }
+html[data-grafica='vivace']:not(#g) .scheda-struttura { width: 100%; background: #fff; }
+html[data-grafica='vivace']:not(#g) :is(.scheda-struttura__nome, .card-offerta__titolo) { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+html[data-grafica='vivace']:not(#g) .scheda-struttura__corpo { flex: 1; }
+html[data-grafica='vivace']:not(#g) .scheda-struttura__stelle { align-self: flex-start; }
+html[data-grafica='vivace']:not(#g) .scheda-struttura__pillola { order: 9; margin: auto 0 0; background: var(--superficie-tenue); color: #000; }
+html[data-grafica='vivace']:not(#g) :is(.scheda-struttura, .card-offerta):hover { background: var(--fascia); box-shadow: none; }
+html[data-grafica='vivace']:not(#g) :is(.scheda-struttura, .card-offerta):hover :is(.scheda-struttura__nome, .scheda-struttura__luogo, .scheda-struttura__stelle, .card-offerta__corpo, .card-offerta__corpo *:not(.pillola)) { color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .card-tour { background: var(--fascia); }
+html[data-grafica='vivace']:not(#g) .card-tour__corpo :is(span, small, strong) { color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) :is(.card-tour__prezzo, .card-offerta__prezzo) strong { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; }
+html[data-grafica='vivace']:not(#g) .card-tour__titolo { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+html[data-grafica='vivace']:not(#g) :is(.card-tour__tipo, .card-offerta__tipo) { background: #fff; color: #000; font-size: 0.85rem; }
+
+html[data-grafica='vivace']:not(#g) .piede-sito { border-top: 0; background: var(--fascia); }
+html[data-grafica='vivace']:not(#g) .piede-sito :is(a, span, p) { color: var(--su-fascia); }
+html[data-grafica='vivace']:not(#g) .piede-sito__marchio { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; }
+html[data-grafica='vivace']:not(#g) .piede-sito__intestazione { text-transform: none; letter-spacing: 0; font-size: 1.05rem; }

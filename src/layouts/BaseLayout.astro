@@ -7,6 +7,7 @@ import { scurisci } from '../lib/formato'
 import { grafoAzienda } from '../lib/seo'
 import ConsensoCookie from '../components/ConsensoCookie.astro'
 import { URL_CATALOGO, agenzia, nomeSito, sito } from '../lib/sito'
+import { graficaDi } from '../styles/grafiche'
 
 interface Props {
   titolo: string
@@ -22,6 +23,7 @@ const { titolo, descrizione, urlCanonica, immagine } = Astro.props
 // per applicaColoriAzienda): cambiandoli nel gestionale cambia qui, senza
 // toccare il codice. Se assenti, restano i valori di default in global.css.
 const azienda = await getAzienda()
+const grafica = graficaDi(agenzia()?.grafica, azienda?.colore_primario, azienda?.colore_secondario) // null = quella di sempre
 const coloriPersonalizzati = azienda?.colore_primario || azienda?.colore_secondario
 // identita' dell'azienda (agenzia di viaggi, telefono, indirizzo) e sito: in tutte le pagine
 const grafoIdentita = { '@context': 'https://schema.org', '@graph': grafoAzienda(azienda, sito()) }
@@ -31,7 +33,7 @@ const immagineSocial = immagine || (logo && new URL(logo, sito()).toString())
 ---
 
 <!doctype html>
-<html lang="it" data-catalogo={agenzia()?.catalogo ? URL_CATALOGO : undefined}>
+<html lang="it" data-catalogo={agenzia()?.catalogo ? URL_CATALOGO : undefined} data-grafica={grafica?.nome} data-theme={grafica ? 'light' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,6 +50,7 @@ const immagineSocial = immagine || (logo && new URL(logo, sito()).toString())
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
+    {grafica && <link href={grafica.caratteri} rel="stylesheet" />}
     <title>{titolo}</title>
     <meta name="description" content={descrizione} />
     <link rel="canonical" href={urlCanonica} />
@@ -76,8 +79,14 @@ const immagineSocial = immagine || (logo && new URL(logo, sito()).toString())
       }`} />
     )}
     <slot name="head-extra" />
+    {grafica && <style is:inline set:html={grafica.css} />}
   </head>
   <body>
+    {agenzia()?.anteprima && (
+      <p style="margin:0;padding:.5rem 1rem;background:#1b1d1f;color:#fff;font:600 .9rem/1.4 system-ui,sans-serif">
+        Anteprima della grafica «{agenzia()?.grafica}»: la vedi solo tu. <a href="?grafica=" style="color:#fff">Esci</a>
+      </p>
+    )}
     <Header />
     <slot />
     <Footer />

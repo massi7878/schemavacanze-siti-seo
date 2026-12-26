@@ -5,8 +5,13 @@
 // REGOLA: nelle pagine non si scrive mai il nome, il logo o l'indirizzo di un'agenzia: si prendono da qui.
 export const AGENZIE = import.meta.env.PUBLIC_SITO === 'agenzie'
 
+/** Le grafiche dei siti delle agenzie: "classica" e' quella di hotellando.it, le altre stanno in src/styles/grafiche/<nome>.css.
+ *  Lo stesso elenco e' nel gestionale: colonna sito_impostazioni.grafica e pagina «Il tuo sito». */
+export const GRAFICHE = ['classica', 'rivista', 'vivace'] as const
+export type Grafica = (typeof GRAFICHE)[number]
+
 export interface Agenzia {
-  /** <slug>.travelgo.digital: dice al database di chi sono i dati */
+  /** <slug>.travelgo.digital o il dominio dell'agenzia: dice al database di chi sono i dati */
   host: string
   chiave: string
   base: URL
@@ -17,6 +22,9 @@ export interface Agenzia {
   sottotitolo: string | null
   descrizione: string | null
   pixel: string | null
+  grafica: Grafica
+  /** la grafica e' quella di un'anteprima (?grafica=...), non quella scelta dall'agenzia */
+  anteprima: boolean
 }
 
 const HOTELLANDO = new URL('https://hotellando.it')
