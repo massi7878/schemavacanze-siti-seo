@@ -8,6 +8,7 @@ import { getAzienda, getStrutturaCompleta, getStrutturaCompletaPerNome } from '.
 import { leggiTestoOfferta, paragrafoHtml, testoSemplice, voceHtml, type Elemento } from '../../lib/testoOfferta'
 import { soloNumeri } from '../../lib/formato'
 import { descrizioneOfferta, titoloOfferta } from '../../lib/seoPagine'
+import { nomeSito, sito } from '../../lib/sito'
 import {
   NOME_FASE_TRASPORTO,
   NOME_MODO_TRASPORTO,
@@ -44,8 +45,8 @@ const immagini = [...new Set([...(o.immagini ?? []), ...(tour?.galleria ?? [])])
 const copertina = o.immagine_url ?? immagini[0] ?? null
 // foto che scorrono in alto: la copertina per prima, poi tutte le altre senza doppioni
 const fotoOfferta = [...new Set([copertina, ...immagini].filter((u): u is string => Boolean(u)))].slice(0, 24)
-const urlCanonica = new URL(`/offerte/${o.slug}/`, Astro.site).toString()
-const urlImmagineCondivisione = copertina ? new URL(`/offerte/${o.slug}/condividi.jpg`, Astro.site).toString() : null
+const urlCanonica = new URL(`/offerte/${o.slug}/`, sito()).toString()
+const urlImmagineCondivisione = copertina ? new URL(`/offerte/${o.slug}/condividi.jpg`, sito()).toString() : null
 
 const partenze = o.partenze ?? []
 
@@ -85,7 +86,7 @@ const luogo = o.destinazione?.nome ?? o.struttura?.localita ?? null
 
 // titolo e descrizione nascono dai dati dell'offerta (tipo, luogo, notti, prezzo da)
 const prezzoDaTesto = o.prezzo_da != null ? euro(Number(o.prezzo_da)) : null
-const titolo = scaduta ? `${o.titolo} (offerta scaduta) | Hotellando` : titoloOfferta({ titolo: o.titolo, luogo, notti: o.durata_notti, prezzoDa: prezzoDaTesto })
+const titolo = scaduta ? `${o.titolo} (offerta scaduta) | ${nomeSito()}` : titoloOfferta({ titolo: o.titolo, luogo, notti: o.durata_notti, prezzoDa: prezzoDaTesto })
 const descrizione = descrizioneOfferta({
   titolo: o.titolo,
   tipo: NOME_TIPO_OFFERTA[o.tipo] ?? 'Offerta',
@@ -116,8 +117,8 @@ const grafo: Record<string, unknown>[] = [
   {
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: new URL('/', Astro.site).toString() },
-      { '@type': 'ListItem', position: 2, name: 'Offerte', item: new URL('/offerte/', Astro.site).toString() },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: new URL('/', sito()).toString() },
+      { '@type': 'ListItem', position: 2, name: 'Offerte', item: new URL('/offerte/', sito()).toString() },
       { '@type': 'ListItem', position: 3, name: o.titolo, item: urlCanonica },
     ],
   },

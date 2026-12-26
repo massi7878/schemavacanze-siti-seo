@@ -1,7 +1,10 @@
 ---
 import { getAzienda, getTipologieStruttura, getDestinazioniPerCategoria } from '../lib/queries'
+import { agenzia, nomeSito } from '../lib/sito'
 
 const azienda = await getAzienda()
+// senza il Pixel non ci sono cookie da scegliere
+const conPixel = !agenzia() || agenzia()?.pixel
 const tipologieStruttura = await getTipologieStruttura()
 const categorie = await getDestinazioniPerCategoria()
 ---
@@ -9,13 +12,13 @@ const categorie = await getDestinazioniPerCategoria()
 <footer class="piede-sito">
   <div class="contenitore piede-sito__griglia">
     <div class="piede-sito__colonna">
-      <p class="piede-sito__marchio">Hotellando easy booking.</p>
+      <p class="piede-sito__marchio">{agenzia() ? nomeSito() : 'Hotellando easy booking.'}</p>
       <p class="piede-sito__contatto">
         {azienda?.telefono && <a href={`tel:${azienda.telefono.replace(/\s/g, '')}`}>{azienda.telefono}</a>}
       </p>
       <a href="/offerte/">Offerte</a>
       <a href="/privacy/">Cookie e privacy</a>
-      <a href="/privacy/" data-preferenze-cookie>Preferenze cookie</a>
+      {conPixel && <a href="/privacy/" data-preferenze-cookie>Preferenze cookie</a>}
       <a href="/termini/">Termini d'uso</a>
       <a href="/eliminazione-dati/">Cancellazione dati</a>
     </div>

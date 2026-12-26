@@ -1,3 +1,5 @@
+import { AGENZIE } from './sito'
+
 // Ottimizzazione foto con Vercel Image Optimization, usata SOLO per la foto di apertura
 // delle strutture e per le schede (strutture, offerte, tour). Le altre foto restano
 // com'erano. Poche larghezze fisse (vedi astro.config.mjs) per contenere il numero di
@@ -16,7 +18,7 @@ const DOMINI_AMMESSI = new Set([
 
 export function fotoOttimizzata(url: string | null | undefined, larghezza: number): string | undefined {
   if (!url) return undefined
-  if (import.meta.env.DEV) return url
+  if (import.meta.env.DEV || AGENZIE) return url
   try {
     if (!DOMINI_AMMESSI.has(new URL(url).hostname)) return url
   } catch {

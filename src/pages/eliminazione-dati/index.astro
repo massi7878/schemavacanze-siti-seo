@@ -3,14 +3,15 @@
 // il gestionale legge e risponde ai messaggi di Facebook Messenger e Instagram. Dati dell'azienda presi dal gestionale.
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { getAzienda } from '../../lib/queries'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 const azienda = await getAzienda()
-const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || 'Schema Vacanze'
+const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || (agenzia() ? nomeSito() : 'Schema Vacanze')
 const whatsapp = azienda?.numero_whatsapp || azienda?.cellulare || azienda?.telefono
-const urlCanonica = new URL('/eliminazione-dati/', Astro.site).toString()
+const urlCanonica = new URL('/eliminazione-dati/', sito()).toString()
 ---
 
-<BaseLayout titolo="Cancellazione dei dati | Hotellando" descrizione="Come chiedere la cancellazione dei dati e dei messaggi che ci hai inviato su WhatsApp, Facebook o Instagram." urlCanonica={urlCanonica}>
+<BaseLayout titolo={`Cancellazione dei dati | ${nomeSito()}`} descrizione="Come chiedere la cancellazione dei dati e dei messaggi che ci hai inviato su WhatsApp, Facebook o Instagram." urlCanonica={urlCanonica}>
   <main class="contenitore eliminazione">
     <h1>Cancellazione dei tuoi dati</h1>
 

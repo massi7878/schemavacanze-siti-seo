@@ -1,6 +1,7 @@
 // SEO di strutture e offerte: titoli e descrizioni costruiti dai dati (tipologia, localita', stelle, formula,
 // durata, prezzo), come per i tour. Un testo scritto a mano nel gestionale ha sempre la precedenza.
 import { tagliaTesto } from './seo'
+import { nomeSito } from './sito'
 
 const MAX_TITOLO = 60
 const MAX_DESCRIZIONE = 155
@@ -73,7 +74,7 @@ export function descrizioneStruttura(s: {
 const giorniNotti = (n: number) => `${n} ${n === 1 ? 'notte' : 'notti'}`
 
 export function titoloOfferta(o: { titolo: string; luogo?: string | null; notti?: number | null; prezzoDa?: string | null }): string {
-  const marchio = ' | Hotellando'
+  const marchio = ` | ${nomeSito()}`
   const titolo = o.titolo.replace(/\s+/g, ' ').trim()
   const extra = [
     o.luogo && !contiene(titolo, o.luogo) ? o.luogo : null,

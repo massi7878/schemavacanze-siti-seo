@@ -1,18 +1,19 @@
 import type { APIRoute } from 'astro'
 import { getStruttureSitemap, getDestinazioniPerCategoria, getTipologieStruttura } from '../lib/queries'
 import { getOffertePubbliche, NOME_TIPO_OFFERTA } from '../lib/offerte'
+import { nomeSito, sito } from '../lib/sito'
 
 // Generata a ogni richiesta (con cache CDN di un'ora): le offerte nuove entrano subito, quelle scadute escono.
 export const prerender = false
 
-export const GET: APIRoute = async ({ site }) => {
+export const GET: APIRoute = async () => {
   const [strutture, categorie, tipologie, offerte] = await Promise.all([
     getStruttureSitemap(),
     getDestinazioniPerCategoria(),
     getTipologieStruttura(),
     getOffertePubbliche(),
   ])
-  const base = site?.toString().replace(/\/$/, '') ?? ''
+  const base = sito().toString().replace(/\/$/, '')
 
   const righeCategorie = categorie
     .map(c => `- [${c.nome}](${base}/categoria/${c.slug}/): ${c.destinazioni.map(d => `[${d.nome}](${base}/destinazioni/${d.slug}/)`).join(', ')}`)
@@ -28,7 +29,7 @@ export const GET: APIRoute = async ({ site }) => {
     .map(s => `- [${s.nome}](${base}/struttura/${s.slug}/)${s.localita ? ` — ${s.localita}${s.regione ? `, ${s.regione}` : ''}` : ''}`)
     .join('\n')
 
-  const corpo = `# Hotellando
+  const corpo = `# ${nomeSito()}
 
 > Villaggi turistici e strutture ricettive selezionate da un'agenzia di viaggi italiana. Ogni scheda riporta solo dati verificati dall'agenzia: nessun prezzo, servizio o distanza è generato automaticamente.
 

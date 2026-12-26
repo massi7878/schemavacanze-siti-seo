@@ -1,3 +1,5 @@
+import { nomeSito } from './sito'
+
 // SEO: titoli, descrizioni e dati strutturati (JSON-LD) costruiti dai dati del database, non scritti a mano.
 // Se nel gestionale qualcuno scrive a mano titolo o descrizione di una pagina, quello ha la precedenza.
 
@@ -58,7 +60,7 @@ function indirizzoPostale(testo: string) {
 // Presente in tutte le pagine (una volta sola, nel layout).
 export function grafoAzienda(azienda: AziendaSeo | null, sito: string | URL | undefined) {
   const base = String(sito ?? '').replace(/\/$/, '')
-  const nome = azienda?.nome_commerciale || azienda?.ragione_sociale || 'Hotellando'
+  const nome = azienda?.nome_commerciale || azienda?.ragione_sociale || nomeSito()
   const telefono = (azienda?.telefono || azienda?.cellulare || '').replace(/\s+/g, ' ').trim()
   const logo = azienda?.logo_png_url || azienda?.logo_orizzontale_url || null
   return [
@@ -70,7 +72,7 @@ export function grafoAzienda(azienda: AziendaSeo | null, sito: string | URL | un
       ...(logo ? { logo, image: logo } : {}),
       ...(telefono ? { telephone: telefono.startsWith('+') ? telefono : `+39 ${telefono}` } : {}),
       ...(azienda?.indirizzo ? { address: indirizzoPostale(azienda.indirizzo) } : {}),
-      alternateName: 'Hotellando',
+      alternateName: nomeSito(),
       areaServed: 'IT',
       knowsLanguage: 'it',
     },
@@ -79,7 +81,7 @@ export function grafoAzienda(azienda: AziendaSeo | null, sito: string | URL | un
       '@id': `${base}/#sito`,
       url: `${base}/`,
       name: nome,
-      alternateName: 'Hotellando',
+      alternateName: nomeSito(),
       inLanguage: 'it-IT',
       publisher: { '@id': `${base}/#azienda` },
     },

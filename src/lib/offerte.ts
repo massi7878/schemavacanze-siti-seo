@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { chiaveMemoria } from './sito'
 
 // Offerte pubblicate dal gestionale (tutti i tipi: struttura, pacchetto, tour, crociera,
 // offerta veloce). Si legge SOLO tramite le funzioni del database `offerte_ricerca` e
@@ -146,10 +147,12 @@ export interface OffertaDettaglio {
 
 // Le pagine delle offerte sono generate a ogni richiesta: l'elenco si riusa solo per pochi secondi
 // (stessa istanza del server, stessa pagina che lo chiede piu' volte)
-let cacheElenco: { quando: number; promessa: Promise<OffertaElenco[]> } | null = null
+const cacheElenco = new Map<string, { quando: number; promessa: Promise<OffertaElenco[]> }>()
 
 export function getOffertePubbliche(): Promise<OffertaElenco[]> {
-  if (cacheElenco && Date.now() - cacheElenco.quando < 20_000) return cacheElenco.promessa
+  const chiave = chiaveMemoria()
+  const nota = cacheElenco.get(chiave)
+  if (nota && Date.now() - nota.quando < 20_000) return nota.promessa
   const promessa = (async () => {
     const { data, error } = await supabase.rpc('offerte_ricerca', { p_limit: 500 })
     // Meglio far fallire il build (il sito precedente resta online) che pubblicare
@@ -157,10 +160,10 @@ export function getOffertePubbliche(): Promise<OffertaElenco[]> {
     if (error) throw new Error(`offerte_ricerca: ${error.message}`)
     return (data ?? []) as OffertaElenco[]
   })()
-  cacheElenco = { quando: Date.now(), promessa }
+  cacheElenco.set(chiave, { quando: Date.now(), promessa })
   // se fallisce non resta in cache
   promessa.catch(() => {
-    cacheElenco = null
+    cacheElenco.delete(chiave)
   })
   return promessa
 }

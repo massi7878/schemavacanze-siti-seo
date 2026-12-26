@@ -4,6 +4,7 @@
 // monitor in negozio, non per essere navigata da un visitatore col mouse.
 import { getAzienda } from '../lib/queries'
 import { scurisci } from '../lib/formato'
+import { agenzia } from '../lib/sito'
 
 interface Props {
   titolo: string
@@ -21,7 +22,7 @@ const coloriPersonalizzati = azienda?.colore_primario || azienda?.colore_seconda
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="icon" type="image/jpeg" href="/brand/hotellando-logo.jpg" />
+    {!agenzia() && <link rel="icon" type="image/jpeg" href="/brand/hotellando-logo.jpg" />}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

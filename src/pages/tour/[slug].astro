@@ -8,6 +8,7 @@ import { getTourPubblico } from '../../lib/tour'
 import { getPaeseTour } from '../../lib/tourPaesi'
 import PaginaPaese from '../../components/tour/PaginaPaese.astro'
 import { MODELLI_VALIDI, datiPaginaTour } from '../../lib/tourPagina'
+import { sito } from '../../lib/sito'
 
 // Pagina generata al momento della richiesta e tenuta in cache da Vercel per poco: un tour o una
 // partenza modificati nel gestionale compaiono entro ~1 minuto senza ripubblicare il sito.
@@ -38,14 +39,14 @@ if (t) {
   Astro.response.headers.set('Cache-Control', anteprima ? 'no-store' : 'public, s-maxage=60, stale-while-revalidate=600')
 
   const azienda = await getAzienda()
-  urlCanonica = new URL(`/tour/${t.slug}/`, Astro.site).toString()
+  urlCanonica = new URL(`/tour/${t.slug}/`, sito()).toString()
   d = datiPaginaTour(t, azienda, urlCanonica)
 
   // titolo, descrizione e dati strutturati nascono dai dati del tour (paese, durata, tipo, guida, tappe, prezzo, partenze);
   // un titolo o una descrizione scritti a mano nel gestionale hanno la precedenza
   titolo = titoloTour(t, d.prezzoMin)
   descrizione = descrizioneTour(t, d.prezzoMin, d.paesi)
-  grafo = grafoTour({ t, url: urlCanonica, titolo, descrizione, immagini: d.immagini, prezzoMin: d.prezzoMin, paesi: d.paesi, azienda, sito: Astro.site })
+  grafo = grafoTour({ t, url: urlCanonica, titolo, descrizione, immagini: d.immagini, prezzoMin: d.prezzoMin, paesi: d.paesi, azienda, sito: sito() })
 }
 ---
 

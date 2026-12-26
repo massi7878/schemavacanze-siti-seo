@@ -4,6 +4,7 @@ import ElencoTour from '../../components/tour/ElencoTour.astro'
 import { getToursPubblici } from '../../lib/tour'
 import DatiStrutturati from '../../components/DatiStrutturati.astro'
 import { grafoBriciole, grafoElenco } from '../../lib/seo'
+import { nomeSito, sito } from '../../lib/sito'
 
 // Generata al momento della richiesta (cache breve su Vercel): tour e partenze salvati nel
 // gestionale compaiono senza ripubblicare il sito.
@@ -11,19 +12,19 @@ export const prerender = false
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600')
 
 const tour = await getToursPubblici(true)
-const urlCanonica = new URL('/tour/guida-in-italiano/', Astro.site).toString()
-const titolo = 'Tour con guida in italiano | Hotellando'
+const urlCanonica = new URL('/tour/guida-in-italiano/', sito()).toString()
+const titolo = `Tour con guida in italiano | ${nomeSito()}`
 const descrizione =
   tour.length > 0
     ? `${tour.length} tour con guida o assistenza in lingua italiana, date di partenza e prezzi reali. Scegli la nazione, il periodo e il numero di notti.`
-    : 'I tour di Hotellando sono in arrivo.'
+    : `I tour di ${nomeSito()} sono in arrivo.`
 ---
 
 <BaseLayout titolo={titolo} descrizione={descrizione} urlCanonica={urlCanonica}>
   <DatiStrutturati
     nodi={[
-      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Tour', href: '/tour/' }, { nome: 'Tour con guida in italiano', href: '/tour/guida-in-italiano/' }], Astro.site),
-      grafoElenco('Tour con guida in italiano', urlCanonica, tour.slice(0, 24).map(x => ({ nome: x.nome, url: new URL(`/tour/${x.slug}/`, Astro.site).toString(), immagine: x.immagine_url }))),
+      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Tour', href: '/tour/' }, { nome: 'Tour con guida in italiano', href: '/tour/guida-in-italiano/' }], sito()),
+      grafoElenco('Tour con guida in italiano', urlCanonica, tour.slice(0, 24).map(x => ({ nome: x.nome, url: new URL(`/tour/${x.slug}/`, sito()).toString(), immagine: x.immagine_url }))),
     ]}
   />
   <ElencoTour soloGuida />

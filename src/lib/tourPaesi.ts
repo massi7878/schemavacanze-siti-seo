@@ -2,6 +2,7 @@ import { getToursPubblici, paesiDi, type TourElenco } from './tour'
 import { slugPaese } from './slugPaese'
 import { tagliaTesto } from './seo'
 import { TESTI_PAESI } from './testiPaesi'
+import { nomeSito } from './sito'
 
 // Pagine "Tour <paese>" (es. /tour/kenya/): un tour con piu' paesi ("Kenya, Tanzania") compare in tutti i suoi paesi.
 // Le pagine con pochi tour restano raggiungibili ma non vengono fatte indicizzare (sarebbero pagine povere).
@@ -61,9 +62,9 @@ export function titoloPaese(p: PaeseTour) {
   const r = riepilogoPaese(p)
   const viaggi = `${r.n} ${r.n === 1 ? 'viaggio' : 'viaggi'}`
   const varianti = [
-    `Tour ${p.nome}: ${viaggi}${r.da ? ` da ${euro(r.da)}` : ''} | Hotellando`,
-    `Tour ${p.nome}: ${viaggi} | Hotellando`,
-    `Tour ${p.nome} | Hotellando`,
+    `Tour ${p.nome}: ${viaggi}${r.da ? ` da ${euro(r.da)}` : ''} | ${nomeSito()}`,
+    `Tour ${p.nome}: ${viaggi} | ${nomeSito()}`,
+    `Tour ${p.nome} | ${nomeSito()}`,
   ]
   return tagliaTesto(varianti.find(v => v.length <= 60) ?? varianti[2], 60)
 }
@@ -87,7 +88,7 @@ export function testoPaese(p: PaeseTour): string[] {
   if (r.guidati) tipi.push(`${r.guidati} ${r.guidati === 1 ? 'guidato' : 'guidati'}`)
   if (r.self) tipi.push(`${r.self} self made (viaggio libero)`)
   const durata = r.giorniMin && r.giorniMax ? (r.giorniMin === r.giorniMax ? ` di ${r.giorniMin} giorni` : `, da ${r.giorniMin} a ${r.giorniMax} giorni`) : ''
-  const primo = `Su Hotellando trovi ${r.n} tour ${p.nome}${tipi.length ? `: ${tipi.join(' e ')}` : ''}${durata}${r.da ? `, con prezzi che partono da ${euro(r.da)} a persona` : ''}.`
+  const primo = `Su ${nomeSito()} trovi ${r.n} tour ${p.nome}${tipi.length ? `: ${tipi.join(' e ')}` : ''}${durata}${r.da ? `, con prezzi che partono da ${euro(r.da)} a persona` : ''}.`
   const secondo = [
     r.conGuida ? `${r.conGuida} ${r.conGuida === 1 ? 'tour è con guida' : 'tour sono con guida'} in italiano.` : '',
     r.prossima ? `La prima partenza disponibile è il ${dataLunga(r.prossima)}.` : '',

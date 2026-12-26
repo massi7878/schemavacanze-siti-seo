@@ -4,6 +4,7 @@ import CardOfferta from '../../components/CardOfferta.astro'
 import CopertinaSezione from '../../components/CopertinaSezione.astro'
 import { getSlideshow } from '../../lib/queries'
 import { getFiltriOfferte, getOffertePubbliche, getOfferteScadute, NOME_TIPO_OFFERTA, NOME_TIPO_PUNTO } from '../../lib/offerte'
+import { nomeSito, sito } from '../../lib/sito'
 
 // Generata al momento della richiesta (cache breve su Vercel): le offerte salvate nel gestionale
 // compaiono senza ripubblicare il sito.
@@ -16,12 +17,12 @@ const slide = await getSlideshow('offerte')
 const filtri = await getFiltriOfferte()
 const tipiPresenti = [...new Set(offerte.map(o => o.tipo))]
 
-const urlCanonica = new URL('/offerte/', Astro.site).toString()
-const titolo = 'Offerte viaggi, villaggi e crociere | Hotellando'
+const urlCanonica = new URL('/offerte/', sito()).toString()
+const titolo = `Offerte viaggi, villaggi e crociere | ${nomeSito()}`
 const descrizione =
   offerte.length > 0
     ? `${offerte.length} offerte attive: soggiorni, pacchetti, tour e crociere con prezzi e date reali. Scegli il periodo e richiedi disponibilità.`
-    : 'Le offerte di Hotellando sono in arrivo: nessuna promozione attiva al momento.'
+    : `Le offerte di ${nomeSito()} sono in arrivo: nessuna promozione attiva al momento.`
 
 const urlSupabase = import.meta.env.PUBLIC_SUPABASE_URL
 const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY

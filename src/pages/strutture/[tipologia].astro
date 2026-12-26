@@ -7,6 +7,7 @@ import FiltriElenco from '../../components/FiltriElenco.astro'
 import { getSlideshow, getTipologieStruttura, getStruttureTipologia, getDestinazioniPerCategoria } from '../../lib/queries'
 import DatiStrutturati from '../../components/DatiStrutturati.astro'
 import { grafoBriciole, grafoElenco } from '../../lib/seo'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 export async function getStaticPaths() {
   const tipologie = await getTipologieStruttura()
@@ -15,21 +16,21 @@ export async function getStaticPaths() {
 
 const { tipologia: tipologiaSlug } = Astro.params
 const { tipologia, strutture } = await getStruttureTipologia(tipologiaSlug as string)
-if (!tipologia) return Astro.redirect('/404')
+if (!tipologia) return agenzia() ? Astro.rewrite('/404') : Astro.redirect('/404')
 
 const categorie = await getDestinazioniPerCategoria()
 const slide = await getSlideshow('strutture')
 
-const urlCanonica = new URL(`/strutture/${tipologia.slug}/`, Astro.site).toString()
-const titolo = `${tipologia.nome} | Hotellando`
+const urlCanonica = new URL(`/strutture/${tipologia.slug}/`, sito()).toString()
+const titolo = `${tipologia.nome} | ${nomeSito()}`
 const descrizione = `${strutture.length} strutture selezionate nella categoria ${tipologia.nome}, con schede su camere, formula e prezzi.`
 ---
 
 <BaseLayout titolo={titolo} descrizione={descrizione} urlCanonica={urlCanonica}>
   <DatiStrutturati
     nodi={[
-      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Strutture', href: '/strutture/' }, { nome: tipologia.nome, href: `/strutture/${tipologia.slug}/` }], Astro.site),
-      grafoElenco(tipologia.nome, urlCanonica, strutture.slice(0, 24).map(s => ({ nome: s.nome, url: new URL(`/struttura/${s.slug}/`, Astro.site).toString(), immagine: s.copertina }))),
+      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Strutture', href: '/strutture/' }, { nome: tipologia.nome, href: `/strutture/${tipologia.slug}/` }], sito()),
+      grafoElenco(tipologia.nome, urlCanonica, strutture.slice(0, 24).map(s => ({ nome: s.nome, url: new URL(`/struttura/${s.slug}/`, sito()).toString(), immagine: s.copertina }))),
     ]}
   />
   <CopertinaSezione slide={slide} titolo={tipologia.nome} sottotitolo={`${strutture.length} strutture selezionate in questa categoria.`} compatta>

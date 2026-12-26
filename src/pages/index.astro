@@ -4,6 +4,7 @@ import GrigliaStrutture from '../components/GrigliaStrutture.astro'
 import FiltroSezioni from '../components/FiltroSezioni.astro'
 import SlideshowHome from '../components/SlideshowHome.astro'
 import { getSlideshow, getStruttureElenco, getDestinazioniPerCategoria, getTipologieStruttura } from '../lib/queries'
+import { agenzia, nomeSito, sito } from '../lib/sito'
 
 const strutture = await getStruttureElenco()
 const slideHome = await getSlideshow('home')
@@ -18,14 +19,22 @@ if (slide.length === 0) {
   ]
   slide = sezioni.filter(x => x.foto).map(x => ({ url: x.foto.url, titolo: x.titolo, sottotitolo: x.sottotitolo, link: x.link }))
 }
+// Siti delle agenzie: titolo e frase della prima foto si scrivono nel gestionale (Impostazioni → Pubblicazione sito);
+// senza foto nello slideshow si usano quelle delle prime strutture.
+const a = agenzia()
+if (a) {
+  if (slide.length === 0) slide = strutture.filter(s => s.copertina).slice(0, 4).map(s => ({ url: s.copertina as string, titolo: null, sottotitolo: null, link: null }))
+  if (slide.length === 0) slide = [{ url: '', titolo: null, sottotitolo: null, link: null }]
+  slide = slide.map((s, i) => (i === 0 ? { ...s, titolo: a.titolo ?? s.titolo ?? a.nome, sottotitolo: a.sottotitolo ?? s.sottotitolo } : s))
+}
 const categorie = await getDestinazioniPerCategoria()
 const tipologie = await getTipologieStruttura()
-const urlCanonica = new URL('/', Astro.site).toString()
+const urlCanonica = new URL('/', sito()).toString()
 ---
 
 <BaseLayout
-  titolo="Hotellando | Villaggi e strutture selezionate"
-  descrizione="Villaggi turistici e strutture ricettive selezionate da Hotellando, con schede dettagliate su spiaggia, camere, formula e prezzi."
+  titolo={a ? (a.titolo ? `${a.titolo} | ${a.nome}` : a.nome) : 'Hotellando | Villaggi e strutture selezionate'}
+  descrizione={a?.descrizione ?? `Villaggi turistici e strutture ricettive selezionate da ${nomeSito()}, con schede dettagliate su spiaggia, camere, formula e prezzi.`}
   urlCanonica={urlCanonica}
 >
   <SlideshowHome slide={slide}>
@@ -42,7 +51,7 @@ const urlCanonica = new URL('/', Astro.site).toString()
       </section>
     )}
 
-    <h2 class="pagina-home__titolo" id="strutture">Tutte le strutture</h2>
+    {(!a || strutture.length > 0) && <h2 class="pagina-home__titolo" id="strutture">Tutte le strutture</h2>}
     <GrigliaStrutture strutture={strutture} />
   </main>
 </BaseLayout>

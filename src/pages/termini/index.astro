@@ -3,19 +3,20 @@
 // video dal gestionale. Dati dell'azienda presi dal gestionale, come nella pagina privacy.
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { getAzienda } from '../../lib/queries'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 const azienda = await getAzienda()
-const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || 'Schema Vacanze'
-const urlCanonica = new URL('/termini/', Astro.site).toString()
+const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || (agenzia() ? nomeSito() : 'Schema Vacanze')
+const urlCanonica = new URL('/termini/', sito()).toString()
 ---
 
-<BaseLayout titolo="Termini d'uso | Hotellando" descrizione="Le condizioni di uso del sito Hotellando e degli strumenti con cui pubblichiamo i nostri contenuti sui social." urlCanonica={urlCanonica}>
+<BaseLayout titolo={`Termini d'uso | ${nomeSito()}`} descrizione={`Le condizioni di uso del sito ${nomeSito()} e degli strumenti con cui pubblichiamo i nostri contenuti sui social.`} urlCanonica={urlCanonica}>
   <main class="contenitore termini">
     <h1>Termini d'uso</h1>
 
     <h2>Chi siamo</h2>
     <p>
-      Il sito Hotellando è gestito da {titolare}
+      Il sito {nomeSito()} è gestito da {titolare}
       {azienda?.indirizzo && <>, {azienda.indirizzo}</>}
       {azienda?.telefono && <>. Telefono: {azienda.telefono}</>}.
     </p>

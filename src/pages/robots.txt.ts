@@ -1,4 +1,7 @@
-User-agent: *
+import type { APIRoute } from 'astro'
+import { sito } from '../lib/sito'
+
+const REGOLE = `User-agent: *
 Allow: /
 
 User-agent: GPTBot
@@ -28,4 +31,7 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-Sitemap: https://hotellando.it/sitemap.xml
+Sitemap: INDIRIZZO/sitemap.xml
+`
+
+export const GET: APIRoute = () => new Response(REGOLE.replace('INDIRIZZO/', sito().toString()), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })

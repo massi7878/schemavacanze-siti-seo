@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { nomeRegioneNormalizzato, slugifica } from './formato'
+import { AGENZIE, ancheCatalogo, chiaveMemoria, conCatalogo, nelCatalogo } from './sito'
 
 // Nessun dato qui viene inventato: ogni campo che manca nel database resta
 // null/vuoto e la pagina omette semplicemente quella sezione, invece di
@@ -14,28 +15,26 @@ import { nomeRegioneNormalizzato, slugifica } from './formato'
 // riusa il risultato per tutte le chiamate successive: e' un processo
 // Node.js a vita breve (dura solo la build), quindi non serve invalidare
 // la cache, si ricrea da zero al prossimo `astro build`.
+// Siti delle agenzie: una memoria per agenzia (chiaveMemoria), mai in comune.
 function memoize<T>(fn: () => Promise<T>): () => Promise<T> {
-  let cache: Promise<T> | null = null
-  let quando = 0
+  const memorie = new Map<string, { quando: number; dati: Promise<T> }>()
   // Durante il build il processo vive pochi minuti: la cache vale per tutto il build. Le pagine
   // generate a ogni richiesta (offerte) girano in un processo che vive molto di piu': dopo 5 minuti
-  // i dati condivisi (azienda, menu, destinazioni) vengono riletti.
+  // (1 sui siti delle agenzie) i dati condivisi (azienda, menu, destinazioni) vengono riletti.
   return () => {
-    if (!cache || Date.now() - quando > 300_000) {
-      quando = Date.now()
-      const corrente = fn()
-      cache = corrente
-      // un errore o un risultato vuoto non resta in cache: la chiamata dopo riprova
-      corrente.then(
-        r => {
-          if (r == null || (Array.isArray(r) && r.length === 0)) cache = cache === corrente ? null : cache
-        },
-        () => {
-          cache = cache === corrente ? null : cache
-        }
-      )
+    const chiave = chiaveMemoria()
+    const nota = memorie.get(chiave)
+    if (nota && Date.now() - nota.quando <= (AGENZIE ? 60_000 : 300_000)) return nota.dati
+    const dati = fn()
+    memorie.set(chiave, { quando: Date.now(), dati })
+    // un errore o un risultato vuoto non resta in cache: la chiamata dopo riprova
+    const togli = () => {
+      if (memorie.get(chiave)?.dati === dati) memorie.delete(chiave)
     }
-    return cache
+    dati.then(r => {
+      if (r == null || (Array.isArray(r) && r.length === 0)) togli()
+    }, togli)
+    return dati
   }
 }
 
@@ -91,38 +90,46 @@ export async function getCopertinaHomepage() {
   return (await getSlideshow('home')).map(r => r.url)
 }
 
+// Tutte le strutture visibili sul sito, con quello che serve agli elenchi: si legge una volta e le pagine scelgono da qui.
+// Con il catalogo acceso ci sono anche quelle di Travelgo, con destinazione e tipologia portate su quelle dell'agenzia.
+const strutturePubbliche = memoize(async () => {
+  const leggi = async () => {
+    const righe = []
+    for (let da = 0; ; da += 1000) {
+      const { data } = await supabase
+        .from('strutture')
+        .select('id, slug, nome, localita, regione, stelle, formula, tipologia_id, destinazione_id, data_aggiornamento_contenuti, updated_at')
+        .eq('attiva', true).eq('visibile_sito', true)
+        .not('slug', 'is', null)
+        .range(da, da + 999)
+      righe.push(...(data ?? []))
+      if ((data ?? []).length < 1000) break
+    }
+    return righe
+  }
+  const righe = await ancheCatalogo(leggi)
+  if (!conCatalogo()) return righe
+  const [{ alias: dest }, { alias: tip }] = await Promise.all([geografia(), tipologieTutte()])
+  return righe.map(r => ({
+    ...r,
+    destinazione_id: dest.get(r.destinazione_id) ?? r.destinazione_id,
+    tipologia_id: tip.get(r.tipologia_id) ?? r.tipologia_id,
+  }))
+})
+
 export async function getSlugStruttureAttive() {
-  return nonVuoto('strutture attive', async () => {
-    const { data } = await supabase
-      .from('strutture')
-      .select('slug')
-      .eq('attiva', true).eq('visibile_sito', true)
-      .not('slug', 'is', null)
-    return (data ?? []).map(r => r.slug as string)
-  })
+  return nonVuoto('strutture attive', async () => (await strutturePubbliche()).map(r => r.slug as string))
 }
 
-export async function getStruttureSitemap() {
-  const { data } = await supabase
-    .from('strutture')
-    .select('slug, nome, localita, regione, data_aggiornamento_contenuti, updated_at')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .not('slug', 'is', null)
-  return data ?? []
-}
+export const getStruttureSitemap = () => strutturePubbliche()
 
 // Come getStruttureElenco, con in piu' sezione (es. estero), tipologia (es. hotel) e destinazione (la sua e quella della regione
 // che la contiene): servono ai filtri a cascata delle pagine /strutture/ e /destinazioni/, che mostrano subito le strutture.
 export async function getStruttureConFiltri() {
-  const { data } = await supabase
-    .from('strutture')
-    .select('id, slug, nome, localita, regione, stelle, formula, tipologia_id, destinazione_id')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .not('slug', 'is', null)
   const [destinazioni, tipologie] = await Promise.all([destinazioniPubbliche(), getTipologieStruttura()])
   const perId = new Map(destinazioni.map(d => [d.id, d]))
   const tipologiaPerId = new Map(tipologie.map(t => [t.id, t.slug]))
-  const strutture = await conCopertine(data ?? [])
+  const strutture = await getStruttureElenco()
   return strutture.map(st => {
     const d = st.destinazione_id ? perId.get(st.destinazione_id) : undefined
     const padre = d?.parent_id ? perId.get(d.parent_id) : undefined
@@ -136,12 +143,7 @@ export async function getStruttureConFiltri() {
 }
 
 export async function getStruttureElenco() {
-  const { data } = await supabase
-    .from('strutture')
-    .select('id, slug, nome, localita, regione, stelle, formula')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .not('slug', 'is', null)
-  return conCopertine(data ?? [])
+  return conCopertine(await strutturePubbliche())
 }
 
 // Non filtriamo per struttura_id qui: con centinaia di strutture la lista
@@ -155,13 +157,16 @@ export async function getStruttureElenco() {
 // Chiamata da ogni pagina di elenco (Home, Categoria, Destinazioni,
 // Strutture): memoizzata, e' sempre la stessa query per l'intera build.
 const getTutteCopertine = memoize(async () => {
-  const { data } = await supabase
-    .from('struttura_media')
-    .select('struttura_id, url, copertina, ordine')
-    .eq('tipo', 'immagine')
-    .order('copertina', { ascending: false })
-    .order('ordine', { ascending: true })
-  return data ?? []
+  const leggi = async () => {
+    const { data } = await supabase
+      .from('struttura_media')
+      .select('struttura_id, url, copertina, ordine')
+      .eq('tipo', 'immagine')
+      .order('copertina', { ascending: false })
+      .order('ordine', { ascending: true })
+    return data ?? []
+  }
+  return conCatalogo() ? [...(await leggi()), ...(await nelCatalogo(leggi))] : leggi()
 })
 
 async function conCopertine<T extends { id: string }>(strutture: T[]): Promise<(T & { copertina: string | null })[]> {
@@ -178,29 +183,35 @@ async function conCopertine<T extends { id: string }>(strutture: T[]): Promise<(
 // crociera...): catalogo gestito in Impostazioni nel gestionale, mai
 // hardcoded qui. Aggiungerne una nuova la' la fa comparire anche nel menu
 // del sito, senza bisogno di toccare questo codice.
-async function _getTipologieStruttura() {
-  const { data } = await supabase
-    .from('tipologie_struttura')
-    .select('id, nome, ordine')
-    .eq('attiva', true)
-    .order('ordine')
-    .order('nome')
-  return (data ?? []).map(t => ({ ...t, slug: slugifica(t.nome) }))
-}
-export const getTipologieStruttura = memoize(_getTipologieStruttura)
+const tipologieTutte = memoize(async () => {
+  const leggi = async () => {
+    const { data } = await supabase
+      .from('tipologie_struttura')
+      .select('id, nome, ordine')
+      .eq('attiva', true)
+      .order('ordine')
+      .order('nome')
+    return (data ?? []).map(t => ({ ...t, slug: slugifica(t.nome) }))
+  }
+  const tutte = await ancheCatalogo(leggi)
+  // id del catalogo -> id della stessa tipologia dell'agenzia
+  const alias = new Map<string, string>()
+  if (conCatalogo()) for (const t of await nelCatalogo(leggi)) alias.set(t.id, tutte.find(m => m.slug === t.slug)!.id)
+  return { tutte, alias }
+})
+export const getTipologieStruttura = memoize(async () => {
+  const { tutte } = await tipologieTutte()
+  if (!AGENZIE) return tutte
+  // siti delle agenzie: niente voci di menu che porterebbero a una pagina vuota
+  const usate = new Set((await strutturePubbliche()).map(s => s.tipologia_id))
+  return tutte.filter(t => usate.has(t.id))
+})
 
 export async function getStruttureTipologia(tipologiaSlug: string) {
   const tipologie = await getTipologieStruttura()
   const tipologia = tipologie.find(t => t.slug === tipologiaSlug)
   if (!tipologia) return { tipologia: null, strutture: [] }
-
-  const { data } = await supabase
-    .from('strutture')
-    .select('id, slug, nome, localita, regione, stelle, formula')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .eq('tipologia_id', tipologia.id)
-    .not('slug', 'is', null)
-  return { tipologia, strutture: await conCopertine(data ?? []) }
+  return { tipologia, strutture: (await getStruttureElenco()).filter(s => s.tipologia_id === tipologia.id) }
 }
 
 // Chiamata piu' volte per ogni pagina /regione/ (getStaticPaths + lookup
@@ -232,28 +243,31 @@ export const getRegioni = memoize(_getRegioni)
 // una destinazione senza strutture (e senza offerte, che dipendono da una struttura) non compare nei menu,
 // negli elenchi ne' come pagina. Se la lettura delle strutture non riesce si torna all'elenco completo,
 // meglio di nascondere tutto per un errore momentaneo.
-async function idDestinazioniConStrutture(): Promise<Set<string> | null> {
-  const id = new Set<string>()
-  for (let da = 0; ; da += 1000) {
-    const { data, error } = await supabase
-      .from('strutture')
-      .select('destinazione_id')
-      .eq('attiva', true).eq('visibile_sito', true)
-      .not('slug', 'is', null)
-      .not('destinazione_id', 'is', null)
-      .range(da, da + 999)
-    if (error) return null
-    for (const r of data ?? []) id.add(r.destinazione_id as string)
-    if ((data ?? []).length < 1000) break
+type Destinazione = { id: string; nome: string; slug: string | null; parent_id: string | null; categoria_nome: string }
+
+// Destinazioni dell'agenzia e, con il catalogo acceso, quelle di Travelgo che l'agenzia non ha: la stessa destinazione (stesso slug)
+// resta una sola, e `alias` porta l'id del catalogo su quello dell'agenzia.
+const geografia = memoize(async () => {
+  const leggi = async () => ((await supabase.rpc('destinazioni_pubbliche')).data ?? []) as Destinazione[]
+  const tutte = await leggi()
+  const alias = new Map<string, string>()
+  if (conCatalogo()) {
+    const sezioni = new Map(tutte.map(d => [slugifica(d.categoria_nome), d.categoria_nome]))
+    const nuove = []
+    for (const d of await nelCatalogo(leggi)) {
+      const mia = tutte.find(m => m.slug && m.slug === d.slug)
+      if (mia) alias.set(d.id, mia.id)
+      else nuove.push(d)
+    }
+    for (const d of nuove) tutte.push({ ...d, parent_id: (d.parent_id && alias.get(d.parent_id)) ?? d.parent_id, categoria_nome: sezioni.get(slugifica(d.categoria_nome)) ?? d.categoria_nome })
   }
-  return id
-}
+  return { tutte, alias }
+})
 
 const destinazioniPubbliche = memoize(async () => {
-  const { data } = await supabase.rpc('destinazioni_pubbliche')
-  const tutte = (data ?? []) as { id: string; nome: string; slug: string | null; parent_id: string | null; categoria_nome: string }[]
-  const conStrutture = await idDestinazioniConStrutture()
-  if (!conStrutture || conStrutture.size === 0) return tutte
+  const { tutte } = await geografia()
+  const conStrutture = new Set((await strutturePubbliche()).map(s => s.destinazione_id).filter(Boolean))
+  if (conStrutture.size === 0) return AGENZIE ? [] : tutte
   // una destinazione "regione" vale se ha strutture lei o una delle figlie
   const conContenuto = new Set<string>(conStrutture)
   for (const d of tutte) if (d.parent_id && conStrutture.has(d.id)) conContenuto.add(d.parent_id)
@@ -317,15 +331,8 @@ export async function getStruttureCategoria(categoriaSlug: string) {
   // solo le principali mostrate nel menu: una struttura e' quasi sempre
   // assegnata alla figlia, mai al livello regione.
   const idDaCercare = destinazioni.filter(d => d.categoria_nome === categoria.nome).map(d => d.id)
-  if (idDaCercare.length === 0) return { categoria, destinazioni: categoria.destinazioni, strutture: [] }
-
-  const { data } = await supabase
-    .from('strutture')
-    .select('id, slug, nome, localita, regione, stelle, formula')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .in('destinazione_id', idDaCercare)
-    .not('slug', 'is', null)
-  return { categoria, destinazioni: categoria.destinazioni, strutture: await conCopertine(data ?? []) }
+  const strutture = (await getStruttureElenco()).filter(s => idDaCercare.includes(s.destinazione_id))
+  return { categoria, destinazioni: categoria.destinazioni, strutture }
 }
 
 export async function getSlugDestinazioni() {
@@ -339,19 +346,7 @@ export async function getSlugDestinazioni() {
 // delle destinazioni figlie (una regione raccoglie le sue). Serve alle schede della pagina /destinazioni/.
 export async function getCopertineDestinazioni() {
   const destinazioni = await destinazioniPubbliche()
-  const righe: { id: string; destinazione_id: string }[] = []
-  for (let da = 0; ; da += 1000) {
-    const { data } = await supabase
-      .from('strutture')
-      .select('id, destinazione_id')
-      .eq('attiva', true).eq('visibile_sito', true)
-      .not('slug', 'is', null)
-      .not('destinazione_id', 'is', null)
-      .range(da, da + 999)
-    righe.push(...((data ?? []) as { id: string; destinazione_id: string }[]))
-    if ((data ?? []).length < 1000) break
-  }
-  const conFoto = await conCopertine(righe)
+  const conFoto = await getStruttureElenco()
   const per = new Map<string, { copertina: string | null; strutture: number }>()
   for (const d of destinazioni) {
     const ids = new Set([d.id, ...destinazioni.filter(x => x.parent_id === d.id).map(x => x.id)])
@@ -373,13 +368,7 @@ export async function getStruttureDestinazione(slug: string) {
   const figlie = destinazioni.filter(d => d.parent_id === destinazione.id)
   const idDaCercare = [destinazione.id, ...figlie.map(f => f.id)]
 
-  const { data } = await supabase
-    .from('strutture')
-    .select('id, slug, nome, localita, regione, stelle, formula')
-    .eq('attiva', true).eq('visibile_sito', true)
-    .in('destinazione_id', idDaCercare)
-    .not('slug', 'is', null)
-  return { destinazione, strutture: await conCopertine(data ?? []) }
+  return { destinazione, strutture: (await getStruttureElenco()).filter(s => idDaCercare.includes(s.destinazione_id)) }
 }
 
 // Albero regione -> destinazioni figlie, per il filtro laterale nelle
@@ -402,7 +391,17 @@ export async function getGerarchiaRegioniDestinazioni(categoriaNome: string) {
 // L'ordine e' quello impostato nel gestionale (Corto, Medio, Lungo Raggio), gia' applicato dalla RPC: niente ordine alfabetico
 }
 
+// La scheda dell'agenzia; se non c'e' e il catalogo e' acceso, quella di Travelgo (`catalogo`: i suoi prezzi si leggono da la').
 export async function getStrutturaCompleta(slug: string) {
+  const mia = await strutturaCompleta(slug)
+  if (mia || !conCatalogo()) return mia && { ...mia, catalogo: false }
+  const sua = await nelCatalogo(() => strutturaCompleta(slug))
+  if (!sua) return null
+  const { alias } = await geografia()
+  return { ...sua, catalogo: true, struttura: { ...sua.struttura, destinazione_id: alias.get(sua.struttura.destinazione_id) ?? sua.struttura.destinazione_id } }
+}
+
+async function strutturaCompleta(slug: string) {
   const { data: struttura } = await supabase
     .from('strutture')
     .select('*, tipologie_struttura(nome, etichetta_camera, etichette_extra)')

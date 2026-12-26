@@ -8,10 +8,12 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:agenzie": "astro build --mode agenzie",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/node": "^11.1.15",
     "@astrojs/vercel": "^11.0.12",
     "@supabase/supabase-js": "^2.112.3",
     "astro": "^7.2.3"

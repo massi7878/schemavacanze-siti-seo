@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { ancheCatalogo, chiaveMemoria, conCatalogo, nelCatalogo } from './sito'
 
 // Tour (viaggi di gruppo/fly&drive dei fornitori esteri) mostrati nella sezione /tour/.
 // Si legge SOLO tramite le funzioni del database `tour_ricerca_pubblica` e `tour_pubblico`:
@@ -73,13 +74,16 @@ const cacheElenco = new Map<string, { quando: number; promessa: Promise<TourElen
 // costruire i valori dei filtri. Riusato per pochi secondi dalla stessa istanza del server.
 // soloGuida = solo i tour con guida in italiano (anche su richiesta), quelli con guida garantita per primi.
 export function getToursPubblici(soloGuida = false): Promise<TourElenco[]> {
-  const chiave = soloGuida ? 'guida' : 'tutti'
+  const chiave = `${chiaveMemoria()}${soloGuida ? 'guida' : 'tutti'}`
   const nota = cacheElenco.get(chiave)
   if (nota && Date.now() - nota.quando < 20_000) return nota.promessa
   const promessa = (async () => {
-    const { data, error } = await supabase.rpc('tour_ricerca_pubblica', soloGuida ? { p_limit: 1000, p_guida: true } : { p_limit: 1000 })
-    if (error) throw new Error(`tour_ricerca_pubblica: ${error.message}`)
-    return (data ?? []) as TourElenco[]
+    const righe = await ancheCatalogo(async () => {
+      const { data, error } = await supabase.rpc('tour_ricerca_pubblica', soloGuida ? { p_limit: 1000, p_guida: true } : { p_limit: 1000 })
+      if (error) throw new Error(`tour_ricerca_pubblica: ${error.message}`)
+      return (data ?? []) as TourElenco[]
+    })
+    return conCatalogo() ? righe.sort((x, y) => (x.prossima ?? '9').localeCompare(y.prossima ?? '9')) : righe
   })()
   cacheElenco.set(chiave, { quando: Date.now(), promessa })
   promessa.catch(() => {
@@ -99,9 +103,12 @@ export function etichettaGuida(valore: string | null | undefined): string | null
 }
 
 export async function getTourPubblico(slug: string): Promise<TourDettaglio | null> {
-  const { data, error } = await supabase.rpc('tour_pubblico', { p_slug: slug })
-  if (error) throw new Error(`tour_pubblico(${slug}): ${error.message}`)
-  return (data as TourDettaglio | null) ?? null
+  const leggi = async () => {
+    const { data, error } = await supabase.rpc('tour_pubblico', { p_slug: slug })
+    if (error) throw new Error(`tour_pubblico(${slug}): ${error.message}`)
+    return (data as TourDettaglio | null) ?? null
+  }
+  return (await leggi()) ?? (conCatalogo() ? nelCatalogo(leggi) : null)
 }
 
 export const urlTour = (slug: string) => `/tour/${slug}/`

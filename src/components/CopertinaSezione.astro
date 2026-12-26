@@ -4,6 +4,7 @@
 // Con `compatta` la copertina e' piu' bassa e non porta filtri: nelle pagine di dettaglio (una tipologia,
 // una sezione, una destinazione) i filtri stanno nella colonna a sinistra.
 import type { SlideSito } from '../lib/queries'
+import { agenzia } from '../lib/sito'
 
 interface Props {
   slide?: SlideSito[]
@@ -14,7 +15,7 @@ interface Props {
 
 const FOTO_RISERVA = 'https://www.schemavacanze.it/gallery/17595.jpg'
 const { slide = [], titolo, sottotitolo = null, compatta = false } = Astro.props
-const foto = slide.length > 0 ? slide.map(s => s.url) : [FOTO_RISERVA]
+const foto = slide.length > 0 ? slide.map(s => s.url) : agenzia() ? [] : [FOTO_RISERVA]
 const conFiltri = Astro.slots.has('default')
 const conSezioni = Astro.slots.has('sezioni')
 ---

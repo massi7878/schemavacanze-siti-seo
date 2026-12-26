@@ -1,15 +1,16 @@
 ---
+import { agenzia } from '../lib/sito'
 // Banner dei cookie e Pixel di Meta. Il Pixel si carica SOLO dopo "Accetta" (GDPR): senza consenso
 // non parte nessuna chiamata verso Meta. La scelta resta salvata nel browser e si puo' cambiare dal piede del sito.
-const ID_PIXEL = '1431343939188844'
+const ID_PIXEL = agenzia()?.pixel ?? '1431343939188844'
+const CHIAVE = agenzia() ? 'sito-consenso' : 'hotellando-consenso'
 // l'API Conversions (invio degli stessi eventi dal server) passa dalla funzione meta-capi del gestionale
 const URL_CAPI = `${import.meta.env.PUBLIC_SUPABASE_URL}/functions/v1/meta-capi`
 const CHIAVE_CAPI = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
 ---
 
-<script is:inline define:vars={{ ID_PIXEL, URL_CAPI, CHIAVE_CAPI }}>
+<script is:inline define:vars={{ ID_PIXEL, URL_CAPI, CHIAVE_CAPI, CHIAVE }}>
   ;(function () {
-    var CHIAVE = 'hotellando-consenso'
     var coda = []
     var caricato = false
 

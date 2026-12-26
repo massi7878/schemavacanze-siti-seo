@@ -1,13 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { getAzienda } from '../../lib/queries'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 const azienda = await getAzienda()
-const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || 'Schema Vacanze'
-const urlCanonica = new URL('/privacy/', Astro.site).toString()
+const titolare = azienda?.ragione_sociale || azienda?.nome_commerciale || (agenzia() ? nomeSito() : 'Schema Vacanze')
+// il Pixel di Meta c'e' solo se l'agenzia ne ha uno
+const conPixel = !agenzia() || agenzia()?.pixel
+const urlCanonica = new URL('/privacy/', sito()).toString()
 ---
 
-<BaseLayout titolo="Cookie e privacy | Hotellando" descrizione="Come usiamo i cookie e i dati di navigazione su Hotellando, e come cambiare la tua scelta." urlCanonica={urlCanonica}>
+<BaseLayout titolo={`Cookie e privacy | ${nomeSito()}`} descrizione={`Come usiamo i cookie e i dati di navigazione su ${nomeSito()}, e come cambiare la tua scelta.`} urlCanonica={urlCanonica}>
   <main class="contenitore privacy">
     <h1>Cookie e privacy</h1>
 
@@ -23,6 +26,7 @@ const urlCanonica = new URL('/privacy/', Astro.site).toString()
       Il sito ricorda la tua scelta sui cookie nel tuo browser. Non serve il tuo consenso e non contiene dati personali.
     </p>
 
+    {conPixel && <>
     <h2>Cookie di Meta (Pixel)</h2>
     <p>
       Se accetti, carichiamo il Pixel di Meta Platforms (Facebook e Instagram). Registra le pagine che visiti e quando invii una richiesta
@@ -31,6 +35,7 @@ const urlCanonica = new URL('/privacy/', Astro.site).toString()
       anche e-mail, telefono e nome in forma cifrata (non leggibile), solo per riconoscere la persona sui loro servizi e misurare le campagne.
       Se rifiuti, il Pixel non viene caricato e nessun dato parte verso Meta, né dal browser né dal server.
     </p>
+    </>}
 
     <h2>Richieste di preventivo</h2>
     <p>
@@ -46,10 +51,12 @@ const urlCanonica = new URL('/privacy/', Astro.site).toString()
       Puoi chiederci in qualsiasi momento di cancellarli: <a href="/eliminazione-dati/">ecco come fare</a>.
     </p>
 
+    {conPixel && <>
     <h2>Cambiare la scelta</h2>
     <p>
       Puoi cambiare idea in qualsiasi momento: <a href="/privacy/" data-preferenze-cookie>riapri le preferenze sui cookie</a>.
     </p>
+    </>}
   </main>
 </BaseLayout>
 

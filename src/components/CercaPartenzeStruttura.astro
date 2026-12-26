@@ -8,8 +8,10 @@ import '../styles/nastro-online.css'
 interface Props {
   strutturaId: string
   nome: string
+  /** da dove si leggono i prezzi, se la struttura e' del catalogo di Travelgo */
+  base?: string
 }
-const { strutturaId, nome } = Astro.props
+const { strutturaId, nome, base } = Astro.props
 ---
 
 <section
@@ -18,7 +20,7 @@ const { strutturaId, nome } = Astro.props
   hidden
   data-struttura={strutturaId}
   data-nome={nome}
-  data-url={import.meta.env.PUBLIC_SUPABASE_URL}
+  data-url={base ?? import.meta.env.PUBLIC_SUPABASE_URL}
   data-chiave={import.meta.env.PUBLIC_SUPABASE_ANON_KEY}
 >
   <h2 class="sezione__titolo">Verifica prezzi e disponibilità</h2>

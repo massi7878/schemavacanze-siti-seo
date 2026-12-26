@@ -3,6 +3,7 @@ import { getStruttureSitemap, getDestinazioniPerCategoria, getTipologieStruttura
 import { getOffertePubbliche } from '../lib/offerte'
 import { getToursPubblici } from '../lib/tour'
 import { MIN_TOUR_INDICIZZATI, getPaesiTour } from '../lib/tourPaesi'
+import { sito } from '../lib/sito'
 
 // Generata a ogni richiesta (con cache CDN di un'ora): le offerte nuove entrano subito, quelle scadute escono.
 export const prerender = false
@@ -11,7 +12,7 @@ export const prerender = false
 // tipologie, offerte), non solo le schede struttura: sono le pagine che
 // raccolgono e collegano le strutture, quelle che un motore di ricerca deve
 // trovare per prime per poi scoprire tutto il resto.
-export const GET: APIRoute = async ({ site }) => {
+export const GET: APIRoute = async () => {
   const [strutture, categorie, tipologie, offerte, tour, paesiTour] = await Promise.all([
     getStruttureSitemap(),
     getDestinazioniPerCategoria(),
@@ -20,7 +21,7 @@ export const GET: APIRoute = async ({ site }) => {
     getToursPubblici(),
     getPaesiTour(),
   ])
-  const base = site?.toString().replace(/\/$/, '') ?? ''
+  const base = sito().toString().replace(/\/$/, '')
 
   const urls = [
     { loc: `${base}/`, lastmod: null },

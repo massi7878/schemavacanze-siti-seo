@@ -6,6 +6,7 @@ import GrigliaStrutture from '../../components/GrigliaStrutture.astro'
 import { getSlideshow, getStruttureConFiltri, getTipologieStruttura, getDestinazioniPerCategoria } from '../../lib/queries'
 import DatiStrutturati from '../../components/DatiStrutturati.astro'
 import { grafoBriciole, grafoElenco } from '../../lib/seo'
+import { nomeSito, sito } from '../../lib/sito'
 
 // Tutte le strutture: copertina con i filtri al centro in basso. Sezione, tipologia, stelle e testo filtrano sul posto,
 // a cascata: le strutture scelte compaiono subito sotto, senza cambiare pagina.
@@ -16,16 +17,16 @@ const [strutture, tipologie, categorie, slide] = await Promise.all([
   getSlideshow('strutture'),
 ])
 
-const urlCanonica = new URL('/strutture/', Astro.site).toString()
-const titolo = 'Strutture selezionate: hotel, villaggi e resort | Hotellando'
-const descrizione = `${strutture.length} strutture selezionate da Hotellando, con schede su spiaggia, camere, formula e prezzi.`
+const urlCanonica = new URL('/strutture/', sito()).toString()
+const titolo = `Strutture selezionate: hotel, villaggi e resort | ${nomeSito()}`
+const descrizione = `${strutture.length} strutture selezionate da ${nomeSito()}, con schede su spiaggia, camere, formula e prezzi.`
 ---
 
 <BaseLayout titolo={titolo} descrizione={descrizione} urlCanonica={urlCanonica}>
   <DatiStrutturati
     nodi={[
-      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Strutture', href: '/strutture/' }], Astro.site),
-      grafoElenco('Strutture selezionate', urlCanonica, strutture.slice(0, 24).map(s => ({ nome: s.nome, url: new URL(`/struttura/${s.slug}/`, Astro.site).toString(), immagine: s.copertina }))),
+      grafoBriciole([{ nome: 'Home', href: '/' }, { nome: 'Strutture', href: '/strutture/' }], sito()),
+      grafoElenco('Strutture selezionate', urlCanonica, strutture.slice(0, 24).map(s => ({ nome: s.nome, url: new URL(`/struttura/${s.slug}/`, sito()).toString(), immagine: s.copertina }))),
     ]}
   />
   <CopertinaSezione slide={slide} titolo="Strutture" sottotitolo={`${strutture.length} strutture selezionate, con schede su camere, formula e prezzi.`}>

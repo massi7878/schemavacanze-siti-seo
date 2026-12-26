@@ -1,5 +1,6 @@
 ---
 import { getRegioni, getGerarchiaRegioniDestinazioni } from '../../lib/queries'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 export async function getStaticPaths() {
   const regioni = await getRegioni()
@@ -15,6 +16,7 @@ export async function getStaticPaths() {
 // (o verso la sezione Mare Italia se non se ne trova una — /regione/ era
 // comunque solo Mare Italia), cosi' un vecchio link/preferito non trova un
 // 404 ma arriva comunque a contenuto vero.
+if (agenzia()) return Astro.rewrite('/404') // vecchio indirizzo di hotellando.it: le agenzie non l'hanno mai avuto
 const { regione: regioneSlug } = Astro.params
 const regioni = await getRegioni()
 const regione = regioni.find(r => r.slug === regioneSlug) ?? null
@@ -22,7 +24,7 @@ const regione = regioni.find(r => r.slug === regioneSlug) ?? null
 const gerarchiaRegioni = await getGerarchiaRegioniDestinazioni('Mare Italia')
 const destinazioneCorrispondente = regione ? gerarchiaRegioni.find(r => r.nome === regione.nome) : null
 const urlDestinazione = destinazioneCorrispondente ? `/destinazioni/${destinazioneCorrispondente.slug}/` : '/categoria/mare-italia/'
-const urlAssoluta = new URL(urlDestinazione, Astro.site).toString()
+const urlAssoluta = new URL(urlDestinazione, sito()).toString()
 const nomeDestinazione = destinazioneCorrispondente?.nome ?? 'Mare Italia'
 ---
 
@@ -33,7 +35,7 @@ const nomeDestinazione = destinazioneCorrispondente?.nome ?? 'Mare Italia'
     <meta http-equiv="refresh" content={`0;url=${urlDestinazione}`} />
     <link rel="canonical" href={urlAssoluta} />
     <meta name="robots" content="noindex" />
-    <title>Hotellando — Pagina spostata</title>
+    <title>{nomeSito()} — Pagina spostata</title>
   </head>
   <body>
     <p>Questa pagina si è spostata. <a href={urlDestinazione}>Vai a {nomeDestinazione}</a>.</p>

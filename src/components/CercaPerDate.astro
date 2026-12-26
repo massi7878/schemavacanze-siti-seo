@@ -52,6 +52,7 @@ const { strutture, destinazione } = Astro.props
 
 <script>
   import { creaCalendario, dataIt, euro, type Giorni } from '../lib/calendarioPrezzi'
+  import { rpc } from '../lib/api'
 
   const sezione = document.querySelector<HTMLElement>('#cerca-date')
 
@@ -66,13 +67,7 @@ const { strutture, destinazione } = Astro.props
 
     let righe: Array<{ struttura_id: string; data_partenza: string; prezzo_min: number }> = []
     try {
-      const r = await fetch(`${url}/rest/v1/rpc/prezzi_minimi_per_data`, {
-        method: 'POST',
-        headers: { apikey: chiave, Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_strutture: strutture.map(s => s.id) }),
-      })
-      if (!r.ok) return
-      righe = await r.json()
+      righe = (await rpc<typeof righe>(url, chiave, 'prezzi_minimi_per_data', { p_strutture: strutture.map(s => s.id) })).flat()
     } catch {
       return
     }

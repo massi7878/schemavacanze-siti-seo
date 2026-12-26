@@ -1,16 +1,17 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
+import { nomeSito, sito } from '../lib/sito'
 
 // Pagina "non trovata" per tutto il sito (indirizzi sbagliati, tour e offerte non piu' attivi): risponde con
 // codice 404. Gli indirizzi del vecchio sito rispondono 410: vedi [...resto].astro.
 export const prerender = false
 
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
-const urlCanonica = new URL('/', Astro.site).toString()
+const urlCanonica = new URL('/', sito()).toString()
 ---
 
 <BaseLayout
-  titolo="Pagina non trovata | Hotellando"
+  titolo={`Pagina non trovata | ${nomeSito()}`}
   descrizione="La pagina che cerchi non esiste più o l'indirizzo è sbagliato. Scopri i nostri tour, le strutture e le offerte."
   urlCanonica={urlCanonica}
 >

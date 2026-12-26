@@ -4,6 +4,7 @@
 import { euro } from './offerte'
 import { grafoBriciole, grafoAzienda, tagliaTesto } from './seo'
 import type { TourDettaglio } from './tour'
+import { nomeSito } from './sito'
 
 const MAX_TITOLO = 64 // compreso " | Hotellando"
 const MAX_DESCRIZIONE = 158
@@ -34,7 +35,7 @@ const nomeSeo = (nome: string) => nome.replace(/\s+/g, ' ').trim().replace(/^\d{
 
 export function titoloTour(t: TourDettaglio, prezzoMin: number | null): string {
   if (t.seo_titolo) return t.seo_titolo
-  const marchio = ' | Hotellando'
+  const marchio = ` | ${nomeSito()}`
   const nome = nomeSeo(t.nome)
   // dettagli utili alla ricerca, aggiunti nell'ordine di importanza finche' il titolo sta nel limite
   const extra = [

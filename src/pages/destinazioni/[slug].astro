@@ -8,6 +8,7 @@ import FiltriElenco from '../../components/FiltriElenco.astro'
 import Briciole from '../../components/Briciole.astro'
 import CercaPerDate from '../../components/CercaPerDate.astro'
 import { getSlideshow, getGerarchiaRegioniDestinazioni, getSlugDestinazioni, getStruttureDestinazione, getDestinazioniPerCategoria, percorsoDestinazione } from '../../lib/queries'
+import { agenzia, nomeSito, sito } from '../../lib/sito'
 
 export async function getStaticPaths() {
   const slug = await getSlugDestinazioni()
@@ -16,7 +17,7 @@ export async function getStaticPaths() {
 
 const { slug } = Astro.params
 const { destinazione, strutture } = await getStruttureDestinazione(slug as string)
-if (!destinazione) return Astro.redirect('/404')
+if (!destinazione) return agenzia() ? Astro.rewrite('/404') : Astro.redirect('/404')
 
 // Il filtro laterale (regione -> destinazione) vale per qualunque categoria
 // che abbia davvero questa gerarchia a due livelli (deciso in Destinazioni
@@ -32,11 +33,11 @@ const slide = await getSlideshow('destinazioni')
 const categoriaSlugAttuale = categorie.find(c => c.nome === destinazione.categoria_nome)?.slug ?? null
 
 const percorso = await percorsoDestinazione(destinazione.id)
-const urlCanonica = new URL(`/destinazioni/${destinazione.slug}/`, Astro.site).toString()
-const titolo = `Villaggi a ${destinazione.nome} | Hotellando`
+const urlCanonica = new URL(`/destinazioni/${destinazione.slug}/`, sito()).toString()
+const titolo = `Villaggi a ${destinazione.nome} | ${nomeSito()}`
 const descrizione = strutture.length > 0
   ? `${strutture.length} strutture selezionate per ${destinazione.nome}: villaggi e resort con schede su spiaggia, camere, formula e prezzi.`
-  : `Le strutture selezionate da Hotellando per ${destinazione.nome} sono in arrivo.`
+  : `Le strutture selezionate da ${nomeSito()} per ${destinazione.nome} sono in arrivo.`
 ---
 
 <BaseLayout titolo={titolo} descrizione={descrizione} urlCanonica={urlCanonica}>

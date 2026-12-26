@@ -1,8 +1,10 @@
 ---
 import { getAzienda, getDestinazioniPerCategoria, getTipologieStruttura } from '../lib/queries'
 import { soloNumeri } from '../lib/formato'
+import { agenzia, nomeSito } from '../lib/sito'
 
 const azienda = await getAzienda()
+const logo = azienda?.logo_orizzontale_url || azienda?.logo_png_url || null
 const telefono = azienda?.telefono ?? null
 const numeroWhatsapp = azienda?.numero_whatsapp ?? null
 const linkWhatsapp = numeroWhatsapp ? `https://wa.me/39${soloNumeri(numeroWhatsapp)}` : null
@@ -18,8 +20,12 @@ const categorieDestinazioni = await getDestinazioniPerCategoria()
 
 <header class="testata-sito">
   <div class="contenitore testata-sito__interno">
-    <a href="/" class="testata-sito__logo" aria-label="Hotellando, torna alla home">
-      <img src="/brand/hotellando-logo.jpg" alt="Hotellando easy booking" width="196" height="75" />
+    <a href="/" class="testata-sito__logo" aria-label={`${nomeSito()}, torna alla home`}>
+      {agenzia() ? (
+        logo ? <img src={logo} alt={nomeSito()} style="width: auto; max-width: 196px; object-fit: contain" /> : <strong style="font-size: 1.35rem; line-height: 1.2">{nomeSito()}</strong>
+      ) : (
+        <img src="/brand/hotellando-logo.jpg" alt="Hotellando easy booking" width="196" height="75" />
+      )}
     </a>
 
     <nav class="testata-sito__nav" aria-label="Principale">

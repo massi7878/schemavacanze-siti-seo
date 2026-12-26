@@ -1,4 +1,6 @@
 // "Prenota online": quali strutture hanno prezzi di partenza (elenco dal database, ricordato per 10 minuti).
+import { rpc } from './api'
+
 const CHIAVE = 'strutture-prenota-online'
 
 async function leggi(): Promise<Set<string>> {
@@ -14,13 +16,7 @@ async function leggi(): Promise<Set<string>> {
   const url = import.meta.env.PUBLIC_SUPABASE_URL
   const chiave = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
   try {
-    const r = await fetch(`${url}/rest/v1/rpc/strutture_con_prezzi`, {
-      method: 'POST',
-      headers: { apikey: chiave, Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
-      body: '{}',
-    })
-    if (!r.ok) return new Set()
-    const righe = (await r.json()) as Array<{ slug: string }>
+    const righe = (await rpc<Array<{ slug: string }>>(url, chiave, 'strutture_con_prezzi', {})).flat()
     const slug = righe.map(x => x.slug)
     try {
       sessionStorage.setItem(CHIAVE, JSON.stringify({ t: Date.now(), slug }))

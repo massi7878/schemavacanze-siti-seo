@@ -9,10 +9,11 @@
 // quando in negozio si aggiunge/rimuove un'offerta, senza dover ribuildare.
 import TvLayout from '../../layouts/TvLayout.astro'
 import { getAzienda, getOfferteVetrina } from '../../lib/queries'
+import { agenzia } from '../../lib/sito'
 
 const azienda = await getAzienda()
 const offerteIniziali = await getOfferteVetrina()
-const logo = azienda?.logo_orizzontale_url || azienda?.logo_png_url || '/brand/hotellando-logo.jpg'
+const logo = azienda?.logo_orizzontale_url || azienda?.logo_png_url || (agenzia() ? null : '/brand/hotellando-logo.jpg')
 const nomeAzienda = azienda?.nome_commerciale || azienda?.ragione_sociale || 'Offerte speciali'
 const datiIniziali = JSON.stringify(offerteIniziali).replace(/</g, '\\u003c')
 ---
@@ -20,7 +21,7 @@ const datiIniziali = JSON.stringify(offerteIniziali).replace(/</g, '\\u003c')
 <TvLayout titolo={`Vetrina offerte · ${nomeAzienda}`}>
   <div class="vetrina">
     <header class="vetrina__top">
-      <img class="vetrina__logo" src={logo} alt={nomeAzienda} />
+      {logo && <img class="vetrina__logo" src={logo} alt={nomeAzienda} />}
       <time class="vetrina__orologio" id="orologio"></time>
     </header>
 

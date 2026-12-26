@@ -6,6 +6,7 @@ import { getAzienda } from '../lib/queries'
 import { scurisci } from '../lib/formato'
 import { grafoAzienda } from '../lib/seo'
 import ConsensoCookie from '../components/ConsensoCookie.astro'
+import { URL_CATALOGO, agenzia, nomeSito, sito } from '../lib/sito'
 
 interface Props {
   titolo: string
@@ -23,19 +24,24 @@ const { titolo, descrizione, urlCanonica, immagine } = Astro.props
 const azienda = await getAzienda()
 const coloriPersonalizzati = azienda?.colore_primario || azienda?.colore_secondario
 // identita' dell'azienda (agenzia di viaggi, telefono, indirizzo) e sito: in tutte le pagine
-const grafoIdentita = { '@context': 'https://schema.org', '@graph': grafoAzienda(azienda, Astro.site) }
+const grafoIdentita = { '@context': 'https://schema.org', '@graph': grafoAzienda(azienda, sito()) }
 // immagine di anteprima per i social: quella della pagina, altrimenti il logo
-const immagineSocial = immagine || new URL('/brand/hotellando-logo.jpg', Astro.site).toString()
+const logo = agenzia() ? azienda?.logo_png_url || azienda?.logo_orizzontale_url || null : '/brand/hotellando-logo.jpg'
+const immagineSocial = immagine || (logo && new URL(logo, sito()).toString())
 ---
 
 <!doctype html>
-<html lang="it">
+<html lang="it" data-catalogo={agenzia()?.catalogo ? URL_CATALOGO : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- verifica del dominio hotellando.it nel portfolio Meta "schemavacanze" (business 4148396552108952) -->
-    <meta name="facebook-domain-verification" content="ldsaxkuqiesr0yaavtbcgc0flnva5o" />
-    <link rel="icon" type="image/jpeg" href="/brand/hotellando-logo.jpg" />
+    {!agenzia() && (
+      <>
+        <!-- verifica del dominio hotellando.it nel portfolio Meta "schemavacanze" (business 4148396552108952) -->
+        <meta name="facebook-domain-verification" content="ldsaxkuqiesr0yaavtbcgc0flnva5o" />
+      </>
+    )}
+    {logo && <link rel="icon" type={agenzia() ? undefined : 'image/jpeg'} href={logo} />}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -49,13 +55,13 @@ const immagineSocial = immagine || new URL('/brand/hotellando-logo.jpg', Astro.s
     <meta property="og:title" content={titolo} />
     <meta property="og:description" content={descrizione} />
     <meta property="og:url" content={urlCanonica} />
-    <meta property="og:image" content={immagineSocial} />
+    {immagineSocial && <meta property="og:image" content={immagineSocial} />}
     <meta property="og:locale" content="it_IT" />
-    <meta property="og:site_name" content={azienda?.nome_commerciale || 'Hotellando'} />
+    <meta property="og:site_name" content={azienda?.nome_commerciale || nomeSito()} />
     <meta name="twitter:card" content={immagine ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={titolo} />
     <meta name="twitter:description" content={descrizione} />
-    <meta name="twitter:image" content={immagineSocial} />
+    {immagineSocial && <meta name="twitter:image" content={immagineSocial} />}
     <script type="application/ld+json" set:html={JSON.stringify(grafoIdentita)} />
     {coloriPersonalizzati && (
       <style set:html={`:root:root {
@@ -75,7 +81,7 @@ const immagineSocial = immagine || new URL('/brand/hotellando-logo.jpg', Astro.s
     <Header />
     <slot />
     <Footer />
-    <ConsensoCookie />
+    {(!agenzia() || agenzia()?.pixel) && <ConsensoCookie />}
     <script>
       // regola primaria dei datari: la data di fine parte dalla data di inizio, non da oggi
       import { installaCollegamentoDatari } from '../scripts/collegaDatari'

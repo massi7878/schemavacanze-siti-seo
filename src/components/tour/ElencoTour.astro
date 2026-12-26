@@ -189,6 +189,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
 <script>
   import { intervalloDate } from '../../lib/dateTour'
   import { slugPaese } from '../../lib/slugPaese'
+  import { rpc } from '../../lib/api'
 
   // I filtri usano la stessa funzione del database (tour_ricerca_pubblica) che alimenta l'elenco.
   // La barra della durata NON viene mandata al database: i risultati degli altri filtri si tengono qui
@@ -350,15 +351,10 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
       corpo.p_notti_max = a
     }
     try {
-      const risposta = await fetch(`${urlSupabase}/rest/v1/rpc/tour_filtri_pubblici`, {
-        method: 'POST',
-        headers: { apikey: chiave, Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(corpo),
-      })
-      if (!risposta.ok || numero !== numeroFiltri) return
-      const d: { paesi: string[]; mesi: string[] } = await risposta.json()
-      riempi(selPaese, opzioniPaese, new Set(d.paesi))
-      riempi(selPeriodo, opzioniPeriodo, new Set(d.mesi))
+      const d = await rpc<{ paesi: string[]; mesi: string[] }>(urlSupabase, chiave, 'tour_filtri_pubblici', corpo)
+      if (numero !== numeroFiltri) return
+      riempi(selPaese, opzioniPaese, new Set(d.flatMap(x => x.paesi)))
+      riempi(selPeriodo, opzioniPeriodo, new Set(d.flatMap(x => x.mesi)))
     } catch {
       /* le scelte restano quelle di prima */
     }
@@ -418,18 +414,20 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     scriviUrl()
   }
 
+  // lo stesso ordine del database, quando le righe arrivano da due elenchi
+  function inOrdine(lista: Tour[]) {
+    const valore = (t: Tour) => (campo('ordine') === 'prezzo' ? Number(t.prezzo_min ?? 1e9) : campo('ordine') === 'durata' ? t.notti : Date.parse(t.prossima ?? '9999-01-01'))
+    return campo('ordine') === 'recenti' ? lista : lista.sort((x, y) => valore(x) - valore(y))
+  }
+
   async function applica() {
     if (!modulo || !urlSupabase || !chiave) return
     const numero = ++numeroRichiesta
     if (esito) esito.textContent = 'Ricerca in corso…'
     try {
-      const risposta = await fetch(`${urlSupabase}/rest/v1/rpc/tour_ricerca_pubblica`, {
-        method: 'POST',
-        headers: { apikey: chiave, Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(parametri()),
-      })
-      if (!risposta.ok) throw new Error(String(risposta.status))
-      const trovati: Tour[] = await risposta.json()
+      const [miei, delCatalogo = []] = await rpc<Tour[]>(urlSupabase, chiave, 'tour_ricerca_pubblica', parametri())
+      // tour dell'agenzia e del catalogo di Travelgo in un elenco solo, nell'ordine scelto
+      const trovati = delCatalogo.length ? inOrdine([...miei, ...delCatalogo.filter(t => !miei.some(m => m.slug === t.slug))]) : miei
       if (numero !== numeroRichiesta) return
       base = trovati
       baseCaricata = true
