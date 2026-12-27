@@ -229,4 +229,24 @@ const slides = slide.length > 0 ? slide : RISERVA
       display: none;
     }
   }
+
+  /* telefono: in fondo resta libero lo spazio dei tasti delle sezioni (2 righe, 3 sui piu' stretti) e la copertina cresce con il testo.
+     Le altre grafiche hanno una copertina loro */
+  @media (max-width: 400px) {
+    :root:not([data-grafica]) .slide-home {
+      display: grid;
+    }
+
+    :root:not([data-grafica]) .slide-home__slide {
+      position: relative;
+      inset: auto;
+      grid-area: 1 / 1;
+      min-width: 0;
+      padding-bottom: 8.5rem;
+    }
+
+    :root:not([data-grafica]) .slide-home__testo {
+      padding-block: 2.5rem 1rem;
+    }
+  }
 </style>

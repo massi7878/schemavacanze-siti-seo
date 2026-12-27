@@ -54,6 +54,11 @@ html[data-grafica='vivace']:not(#g) .slide-home__freccia { display: none; }
   html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni { justify-content: flex-start; }
   html[data-grafica='vivace']:not(#g) .slide-home__punti { bottom: 25rem; }
 }
+@media (max-width: 339px) {
+  html[data-grafica='vivace']:not(#g) .slide-home { min-height: 44rem; }
+  html[data-grafica='vivace']:not(#g) .slide-home__slide { inset: 0 0 27rem; }
+  html[data-grafica='vivace']:not(#g) .slide-home__punti { bottom: 28rem; }
+}
 html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni__voce { background: transparent; backdrop-filter: none; border: 2px solid var(--su-fascia); color: var(--su-fascia); }
 html[data-grafica='vivace']:not(#g) .slide-home .filtro-sezioni__voce:hover { background: #fff; color: #000; }
 

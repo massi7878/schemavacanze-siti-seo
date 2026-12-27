@@ -83,6 +83,9 @@ html[data-grafica='rivista']:not(#g) .piede-sito__intestazione { text-transform:
   html[data-grafica='rivista']:not(#g) .slide-home__slide { bottom: 11rem; }
   html[data-grafica='rivista']:not(#g) .slide-home__testo { transform: translateY(9.5rem); }
   html[data-grafica='rivista']:not(#g) .slide-home__testo::before { width: 100%; }
-  html[data-grafica='rivista']:not(#g) .slide-home__punti { bottom: 12.2rem; }
+  html[data-grafica='rivista']:not(#g) .slide-home__punti { bottom: 16.2rem; }
+}
+@media (max-width: 360px) {
+  html[data-grafica='rivista']:not(#g) .slide-home__punti { bottom: 18rem; }
 }
 html[data-grafica='rivista']:not(#g) main :is(button[type='submit'], .pulsante-altri) { border-radius: 0; }
