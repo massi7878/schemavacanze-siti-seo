@@ -206,6 +206,20 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
   // ---- Anti-bot (Cloudflare Turnstile): il widget si carica alla prima apertura del modulo ----
   const chiaveCaptcha = dialog?.dataset.captcha ?? ''
   let tokenCaptcha = ''
+  // verifica fallita o bloccata (browser dentro altre app, estensioni, VPN): lo si dice subito, con un'altra strada
+  let captchaFallito = false
+  const testoCaptchaFallito = () => `Verifica non riuscita: ricarica la pagina oppure ${bottoneWa ? 'scrivici su WhatsApp o chiamaci' : 'chiamaci'}.`
+  function segnaCaptchaFallito() {
+    tokenCaptcha = ''
+    captchaFallito = true
+    mostraErrore(testoCaptchaFallito())
+  }
+  function segnaCaptchaRiuscito(t: string) {
+    tokenCaptcha = t
+    // Cloudflare riprova da solo: se poi riesce, il messaggio non serve piu'
+    if (captchaFallito && errore?.textContent === testoCaptchaFallito()) errore.hidden = true
+    captchaFallito = false
+  }
   let idWidget: string | null = null
   function preparaCaptcha() {
     const box = document.getElementById('richiesta-captcha')
@@ -216,9 +230,9 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
       idWidget = ts.render(box, {
         sitekey: chiaveCaptcha,
         language: 'it',
-        callback: (t: string) => (tokenCaptcha = t),
+        callback: segnaCaptchaRiuscito,
         'expired-callback': () => (tokenCaptcha = ''),
-        'error-callback': () => (tokenCaptcha = ''),
+        'error-callback': segnaCaptchaFallito,
       })
     }
     if ((window as any).turnstile) return avvia()
@@ -226,6 +240,7 @@ const chiaveAnon = import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
     s.async = true
     s.onload = avvia
+    s.onerror = segnaCaptchaFallito
     document.head.appendChild(s)
   }
   // il token vale una volta sola: dopo ogni invio se ne prepara uno nuovo
@@ -532,7 +547,7 @@ ${riepilogo}
     }
 
     if (chiaveCaptcha && !tokenCaptcha) {
-      mostraErrore('Attendi un attimo: è in corso il controllo anti-spam qui sopra. Se chiede un clic, completalo e premi di nuovo Invia.')
+      mostraErrore(captchaFallito ? testoCaptchaFallito() : 'Attendi un attimo: è in corso il controllo anti-spam qui sopra. Se chiede un clic, completalo e premi di nuovo Invia.')
       return
     }
     const r = creaRichiesta(d, 'email', infoTour.riepilogo ?? '')
