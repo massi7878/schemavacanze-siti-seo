@@ -243,7 +243,7 @@ export const getRegioni = memoize(_getRegioni)
 // una destinazione senza strutture (e senza offerte, che dipendono da una struttura) non compare nei menu,
 // negli elenchi ne' come pagina. Se la lettura delle strutture non riesce si torna all'elenco completo,
 // meglio di nascondere tutto per un errore momentaneo.
-type Destinazione = { id: string; nome: string; slug: string | null; parent_id: string | null; categoria_nome: string }
+type Destinazione = { id: string; nome: string; slug: string | null; parent_id: string | null; categoria_nome: string; copertina_url?: string | null }
 
 // Destinazioni dell'agenzia e, con il catalogo acceso, quelle di Travelgo che l'agenzia non ha: la stessa destinazione (stesso slug)
 // resta una sola, e `alias` porta l'id del catalogo su quello dell'agenzia.
@@ -256,7 +256,10 @@ const geografia = memoize(async () => {
     const nuove = []
     for (const d of await nelCatalogo(leggi)) {
       const mia = tutte.find(m => m.slug && m.slug === d.slug)
-      if (mia) alias.set(d.id, mia.id)
+      if (mia) {
+        alias.set(d.id, mia.id)
+        if (!mia.copertina_url && d.copertina_url) mia.copertina_url = d.copertina_url
+      }
       else nuove.push(d)
     }
     for (const d of nuove) tutte.push({ ...d, parent_id: (d.parent_id && alias.get(d.parent_id)) ?? d.parent_id, categoria_nome: sezioni.get(slugifica(d.categoria_nome)) ?? d.categoria_nome })
@@ -342,7 +345,7 @@ export async function getSlugDestinazioni() {
   })
 }
 
-// Per ogni destinazione: una foto (la copertina della prima struttura) e quante strutture ha, comprese quelle
+// Per ogni destinazione: una foto (quella scelta nel gestionale, altrimenti la copertina della prima struttura) e quante strutture ha, comprese quelle
 // delle destinazioni figlie (una regione raccoglie le sue). Serve alle schede della pagina /destinazioni/.
 export async function getCopertineDestinazioni() {
   const destinazioni = await destinazioniPubbliche()
@@ -351,7 +354,7 @@ export async function getCopertineDestinazioni() {
   for (const d of destinazioni) {
     const ids = new Set([d.id, ...destinazioni.filter(x => x.parent_id === d.id).map(x => x.id)])
     const sue = conFoto.filter(r => ids.has(r.destinazione_id))
-    per.set(d.id, { copertina: sue.find(r => r.copertina)?.copertina ?? null, strutture: sue.length })
+    per.set(d.id, { copertina: d.copertina_url || (sue.find(r => r.copertina)?.copertina ?? null), strutture: sue.length })
   }
   return per
 }
